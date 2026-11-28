@@ -1,0 +1,65 @@
+
+{
+  "sections": [
+    {
+      "id": "marzban-node",
+      "title": "1. Установка marzban-node",
+      "items": [
+        {
+          "title": "Вход на сервер",
+          "kind": "shell",
+          "body": "ssh {user}@{ip}",
+          "note": "Пароль: {password}. Хостинг: {hosting}. Выберите сервер сверху, и в команду подставятся его IP, логин и пароль."
+        },
+        {
+          "title": "Установка",
+          "kind": "shell",
+          "body": "sudo bash -c \"$(curl -sL https://github.com/Gozargah/Marzban-scripts/raw/master/marzban-node.sh)\" @ install",
+          "note": "Запускать на самом VPS от root. Скрипт ставит Docker и контейнер marzban-node. Сертификат клиента панели кладётся в /var/lib/marzban-node/cert.pem с правами 600. Служба слушает 62050, API Xray — 62051, протокол REST, сеть контейнера host."
+        },
+        {
+          "title": "Проверка",
+          "kind": "shell",
+          "body": "docker ps --filter name=marzban-node\ndocker logs --tail 80 marzban-node\nls -la /var/lib/marzban-node/cert.pem",
+          "note": "Контейнер должен быть Up. В журнале установки панели успешный шаг отмечен строкой MARZBAN_NODE_UP. Если контейнера нет, смотрите docker logs и что cert.pem на месте."
+        }
+      ]
+    },
+    {
+      "id": "celerity-key-pin",
+      "title": "2. Отладка Celerity: key.pem permission denied и pinSHA256",
+      "items": [
+        {
+          "title": "Почему permission denied",
+          "kind": "note",
+          "body": "Установщик Hysteria пишет службу с User=hysteria. Ключ /etc/hysteria/key.pem создаёт root, и служба не может его прочитать: FATAL failed to load server config tls.key: open /etc/hysteria/key.pem: permission denied. Это не обрыв SSH. В журнале панели при этом бывает HYSTERIA_KEY_NOT_READABLE. Нужен drop-in zz-root.conf: он не затирается установщиком и следующий restart поднимает hysteria-server от root.",
+          "note": ""
+        },
+        {
+          "title": "Кто держит ключ и службу",
+          "kind": "shell",
+          "body": "ls -la /etc/hysteria\nsystemctl status hysteria-server --no-pager\nsystemctl cat hysteria-server",
+          "note": "В основном unit ищите User=hysteria. В конце вывода cat должен быть файл /etc/systemd/system/hysteria-server.service.d/zz-root.conf с User=root и Group=root. Статус после починки: Active: active (running). Старый FATAL в journalctl не важен, если текущее состояние active."
+        },
+        {
+          "title": "Права на key.pem и запуск от root",
+          "kind": "shell",
+          "body": "mkdir -p /etc/systemd/system/hysteria-server.service.d\ncat > /etc/systemd/system/hysteria-server.service.d/zz-root.conf <<'EOF'\n[Service]\nUser=root\nGroup=root\nEOF\nmkdir -p /etc/hysteria\nchmod 755 /etc/hysteria || true\nif [ -f /etc/hysteria/key.pem ]; then\n  chmod 644 /etc/hysteria/key.pem || true\n  chown root:root /etc/hysteria/key.pem || true\nfi\nif [ -f /etc/hysteria/cert.pem ]; then\n  chmod 644 /etc/hysteria/cert.pem || true\nfi\nsystemctl daemon-reload || true\nsystemctl restart hysteria-server\nsystemctl status hysteria-server --no-pager",
+          "note": "Когда служба стала active, снимите галку «Панель C3 Celeryty» у этого сервера и снова запустите «Инициализировать выбранные серверы»: отпечаток и обфускация допишутся в карточку."
+        },
+        {
+          "title": "Снять pinSHA256 и SNI",
+          "kind": "shell",
+          "body": "openssl x509 -in /etc/hysteria/cert.pem -outform DER | sha256sum\nopenssl x509 -in /etc/hysteria/cert.pem -noout -fingerprint -sha256\nopenssl x509 -in /etc/hysteria/cert.pem -noout -subject",
+          "note": "В карточку пишется первая строка sha256sum: 64 hex-символа в верхнем регистре, без двоеточий. SNI — это CN из subject, часто bing.com. Строка fingerprint с двоеточиями — тот же pin. Если файла cert.pem нет, команда ничего не снимет: в журнале установки будет HYSTERIA_CERT_MISSING, а в карточке pin останется пустым."
+        },
+        {
+          "title": "Если pin не совпадает",
+          "kind": "note",
+          "body": "pinSHA256 в ссылке клиента и поле Hysteria pinSHA256 в карточке должны совпасть со sha256sum сертификата. Расхождение значит, что в ключе остался отпечаток старого cert.pem. Впишите в карточку новый pin и SNI из CN, снимите галку «Панель C3 Celeryty» и запустите инициализацию снова. Пока pin или SNI пустые, сервер в выдачу Hysteria не попадает. Повторный setup в панели Celerity («Настроить сервер») тоже печатает строку HYSTERIA_PIN_SHA256=…, если сертификат уже лежит на диске.",
+          "note": ""
+        }
+      ]
+    }
+  ]
+}

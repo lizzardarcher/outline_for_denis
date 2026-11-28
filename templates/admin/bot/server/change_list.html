@@ -1,9 +1,327 @@
 
 {% extends "admin/change_list.html" %}
+{% load admin_list server_admin %}
 
-{% block object-tools-items %}
-    <a href="{% url 'admin:bot_server_panel_health' %}" class="btn btn-outline-info btn-sm">
-        Доступность
-    </a>
+{% block extrastyle %}
     {{ block.super }}
+    <style>
+        .srv-toolbar { margin: 0 0 12px; }
+        .srv-tabs { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .srv-tabs a { text-decoration: none; }
+        .srv-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+        .srv-live-search { max-width: 420px; margin-bottom: 6px; }
+        .srv-live-meta { opacity: .75; font-size: 12px; margin-bottom: 8px; }
+        .srv-copy {
+            margin: 0 4px 4px 0;
+            padding: 0 6px;
+            cursor: pointer;
+            border: 1px solid #6c757d;
+            background: transparent;
+            color: inherit;
+            border-radius: 4px;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .srv-copy.is-copied { border-color: #2ecc71; color: #2ecc71; }
+        .srv-access code, .srv-copy-line code { word-break: break-all; }
+        .srv-sheet { max-width: 920px; }
+        .srv-sheet-section { margin: 0 0 22px; }
+        .srv-sheet-item { margin: 0 0 16px; }
+        .srv-sheet-body {
+            white-space: pre-wrap;
+            word-break: break-word;
+            margin: 6px 0;
+            padding: 10px 12px;
+            border-radius: 6px;
+            background: rgba(127, 127, 127, .15);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 13px;
+        }
+        .srv-sheet-note { margin: 6px 0 0; opacity: .9; }
+        .srv-sheet-pick { margin: 0 0 16px; max-width: 520px; }
+        .srv-sheet-pick input, .srv-sheet-pick select { width: 100%; margin-top: 4px; }
+        .srv-sheet-prose { font-family: inherit; }
+        #srv-live-empty { margin-top: 8px; }
+        .srv-split { display: flex; align-items: flex-start; gap: 16px; }
+        .srv-split-main { flex: 1 1 auto; min-width: 0; }
+        .srv-split-filters {
+            flex: 0 0 260px;
+            width: 260px;
+            position: sticky;
+            top: 8px;
+        }
+        .srv-split-filters h2 { font-size: 16px; margin: 0 0 10px; }
+        .srv-filter { margin: 0 0 14px; }
+        .srv-filter-title { font-weight: 700; margin-bottom: 4px; }
+        .srv-filter ul { list-style: none; margin: 0; padding: 0; }
+        .srv-filter li { margin: 0 0 2px; }
+        .srv-filter a { text-decoration: none; }
+        .srv-filter .is-selected a { font-weight: 700; }
+        @media (max-width: 900px) {
+            .srv-split { flex-direction: column; }
+            .srv-split-filters { width: 100%; flex-basis: auto; position: static; }
+        }
+    </style>
+{% endblock %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            function decodeB64(value) {
+                var binary = atob(value);
+                var bytes = new Uint8Array(binary.length);
+                var index;
+                for (index = 0; index < binary.length; index += 1) {
+                    bytes[index] = binary.charCodeAt(index);
+                }
+                return new TextDecoder("utf-8").decode(bytes);
+            }
+
+            function copyText(text) {
+                if (navigator.clipboard && window.isSecureContext) {
+                    return navigator.clipboard.writeText(text);
+                }
+                var area = document.createElement("textarea");
+                area.value = text;
+                area.setAttribute("readonly", "readonly");
+                area.style.position = "fixed";
+                area.style.left = "-9999px";
+                document.body.appendChild(area);
+                area.select();
+                document.execCommand("copy");
+                document.body.removeChild(area);
+                return Promise.resolve();
+            }
+
+            document.addEventListener("click", function (event) {
+                var button = event.target.closest(".srv-copy");
+                if (!button) return;
+                event.preventDefault();
+                var encoded = button.getAttribute("data-copy-b64");
+                var text = encoded ? decodeB64(encoded) : "";
+                if (!text) {
+                    var item = button.closest(".srv-sheet-item");
+                    var body = item ? item.querySelector(".srv-sheet-body") : null;
+                    text = body ? body.textContent : "";
+                }
+                var previous = button.getAttribute("data-label") || button.textContent;
+                button.setAttribute("data-label", previous);
+                copyText(text).then(function () {
+                    button.textContent = "скопировано";
+                    button.classList.add("is-copied");
+                    window.setTimeout(function () {
+                        button.textContent = previous;
+                        button.classList.remove("is-copied");
+                    }, 900);
+                });
+            });
+
+            var input = document.getElementById("srv-live-search");
+            var table = document.getElementById("result_list");
+            if (input && table) {
+                var rows = Array.prototype.slice.call(table.querySelectorAll("tbody tr"));
+                rows.forEach(function (row) {
+                    var clone = row.cloneNode(true);
+                    clone.querySelectorAll("button, .srv-skip-search").forEach(function (node) {
+                        node.remove();
+                    });
+                    row.setAttribute("data-search", (clone.textContent || "").toLowerCase());
+                });
+                var empty = document.getElementById("srv-live-empty");
+                var counter = document.getElementById("srv-live-count");
+                var applySearch = function () {
+                    var query = input.value.trim().toLowerCase();
+                    var shown = 0;
+                    rows.forEach(function (row) {
+                        var haystack = row.getAttribute("data-search") || "";
+                        var visible = !query || haystack.indexOf(query) !== -1;
+                        row.style.display = visible ? "" : "none";
+                        if (visible) shown += 1;
+                    });
+                    if (counter) counter.textContent = "Показано " + shown + " из " + rows.length;
+                    if (empty) empty.hidden = shown !== 0;
+                };
+                input.addEventListener("input", applySearch);
+                applySearch();
+            }
+
+            var sheet = document.getElementById("srv-sheet");
+            if (!sheet) return;
+            var dataNode = document.getElementById("srv-sheet-servers");
+            var servers = [];
+            if (dataNode) {
+                try {
+                    servers = JSON.parse(dataNode.textContent);
+                } catch (error) {
+                    servers = [];
+                }
+            }
+            var pick = document.getElementById("srv-sheet-pick");
+            var pickQuery = document.getElementById("srv-sheet-q");
+
+            function fill(template, server) {
+                if (!server) return template;
+                return template
+                    .split("{ip}").join(server.ip || "")
+                    .split("{user}").join(server.user || "")
+                    .split("{password}").join(server.password || "")
+                    .split("{hosting}").join(server.hosting || "");
+            }
+
+            function selectedServer() {
+                var id = sheet.getAttribute("data-selected") || "";
+                if (!id) return null;
+                var found = null;
+                servers.forEach(function (server) {
+                    if (String(server.id) === String(id)) found = server;
+                });
+                return found;
+            }
+
+            function applyServer() {
+                var server = selectedServer();
+                sheet.querySelectorAll(".srv-sheet-item").forEach(function (item) {
+                    var source = item.querySelector(".srv-sheet-src");
+                    var body = item.querySelector(".srv-sheet-body");
+                    if (source && body) body.textContent = fill(source.value, server);
+                    var noteSource = item.querySelector(".srv-sheet-note-src");
+                    var note = item.querySelector(".srv-sheet-note");
+                    if (noteSource && note) note.textContent = fill(noteSource.value, server);
+                });
+            }
+
+            function renderPick() {
+                if (!pick) return;
+                var query = (pickQuery && pickQuery.value || "").trim().toLowerCase();
+                var current = sheet.getAttribute("data-selected") || "";
+                pick.innerHTML = "";
+                var blank = document.createElement("option");
+                blank.value = "";
+                blank.textContent = "Без подстановки";
+                pick.appendChild(blank);
+                servers.forEach(function (server) {
+                    var label = server.label || "";
+                    if (query && label.toLowerCase().indexOf(query) === -1) return;
+                    var option = document.createElement("option");
+                    option.value = String(server.id);
+                    option.textContent = label;
+                    if (String(server.id) === String(current)) option.selected = true;
+                    pick.appendChild(option);
+                });
+                applyServer();
+            }
+
+            if (pick) {
+                pick.addEventListener("change", function () {
+                    sheet.setAttribute("data-selected", pick.value || "");
+                    applyServer();
+                });
+            }
+            if (pickQuery) pickQuery.addEventListener("input", renderPick);
+            renderPick();
+        });
+    </script>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }}{% if cheatsheet_active %} srv-sheet-mode{% endif %}{% endblock %}
+
+{% block content %}
+    <div class="col-12">
+        <div class="srv-toolbar">
+            <div class="srv-tabs">
+                <a class="btn btn-sm {% if not cheatsheet_active %}btn-info{% else %}btn-outline-info{% endif %}"
+                   href="{{ server_list_url }}">Серверы</a>
+                <a class="btn btn-sm {% if cheatsheet_active %}btn-info{% else %}btn-outline-info{% endif %}"
+                   href="{{ server_sheet_url }}">Шпаргалка</a>
+                <a class="btn btn-sm btn-outline-info" href="{% url 'admin:bot_server_panel_health' %}">Доступность</a>
+                {% change_list_object_tools %}
+            </div>
+            {% if not cheatsheet_active %}
+                <div class="srv-quick">
+                    {% for item in server_shortcuts %}
+                        <a class="btn btn-sm {% if item.active %}btn-info{% else %}btn-outline-secondary{% endif %}"
+                           href="{{ item.url }}">{{ item.label }}</a>
+                    {% endfor %}
+                </div>
+                <input id="srv-live-search" class="form-control srv-live-search" type="search"
+                       placeholder="IP, хостинг, страна, логин" autocomplete="off" autofocus>
+                <div class="srv-live-meta" id="srv-live-count"></div>
+                <div id="srv-live-empty" class="alert alert-secondary" hidden>Ничего не найдено.</div>
+            {% endif %}
+        </div>
+
+        <div class="srv-split">
+            <div class="srv-split-main">
+                {% if cheatsheet_active %}
+                    <div class="srv-sheet" id="srv-sheet" data-selected="{{ sheet_server_id }}">
+                        {{ sheet_servers|json_script:"srv-sheet-servers" }}
+                        <div class="srv-sheet-pick">
+                            <label for="srv-sheet-q">Подставить сервер</label>
+                            <input id="srv-sheet-q" class="form-control" type="search"
+                                   placeholder="IP, хостинг, страна" autocomplete="off">
+                            <select id="srv-sheet-pick" class="form-control" size="6"></select>
+                        </div>
+                        {% if server_cheatsheet.error %}
+                            <div class="alert alert-danger">{{ server_cheatsheet.error }}</div>
+                        {% endif %}
+                        {% for section in server_cheatsheet.sections %}
+                            <section class="srv-sheet-section" id="{{ section.id }}">
+                                <h2>{{ section.title }}</h2>
+                                {% for item in section.items %}
+                                    <article class="srv-sheet-item">
+                                        <h3>{{ item.title }}</h3>
+                                        <textarea class="srv-sheet-src" hidden>{{ item.body }}</textarea>
+                                        {% if item.kind == "shell" %}
+                                            <pre class="srv-sheet-body">{{ item.body }}</pre>
+                                            <button type="button" class="srv-copy">Копировать</button>
+                                        {% else %}
+                                            <div class="srv-sheet-body srv-sheet-prose">{{ item.body }}</div>
+                                        {% endif %}
+                                        {% if item.note %}
+                                            <textarea class="srv-sheet-note-src" hidden>{{ item.note }}</textarea>
+                                            <p class="srv-sheet-note">{{ item.note }}</p>
+                                        {% endif %}
+                                    </article>
+                                {% endfor %}
+                            </section>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <form id="changelist-form" method="post"{% if cl.formset and cl.formset.is_multipart %} enctype="multipart/form-data"{% endif %} novalidate>
+                        {% csrf_token %}
+                        {% if cl.formset %}
+                            <div>{{ cl.formset.management_form }}</div>
+                        {% endif %}
+                        {% if action_form and actions_on_top and cl.show_admin_actions %}
+                            {% admin_actions %}
+                        {% endif %}
+                        {% result_list cl %}
+                        {% if action_form and actions_on_bottom and cl.show_admin_actions %}
+                            {% admin_actions %}
+                        {% endif %}
+                        {% pagination cl %}
+                    </form>
+                {% endif %}
+            </div>
+            {% if not cheatsheet_active and cl.has_filters %}
+                <aside class="srv-split-filters">
+                    <h2>Фильтры</h2>
+                    {% for spec in cl.filter_specs %}
+                        <div class="srv-filter">
+                            <div class="srv-filter-title">{{ spec.title }}</div>
+                            <ul>
+                                {% server_filter_choices cl spec as choices %}
+                                {% for choice in choices %}
+                                    <li{% if choice.selected %} class="is-selected"{% endif %}>
+                                        <a href="{{ choice.query_string }}">{{ choice.display }}</a>
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endfor %}
+                </aside>
+            {% endif %}
+        </div>
+    </div>
 {% endblock %}

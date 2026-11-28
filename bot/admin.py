@@ -1,3 +1,5 @@
+
+import base64
 import os
 
 from datetime import datetime
@@ -7,6 +9,7 @@ from django.conf import settings
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.views.main import ChangeList
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.models import Group
@@ -20,7 +23,7 @@ from django.http import HttpResponse
 
 from django.shortcuts import get_object_or_404, redirect, render
 
-from django.urls import path
+from django.urls import path, reverse
 from django.utils import timezone
 
 from django.utils.html import format_html, format_html_join
@@ -40,6 +43,7 @@ from apps.admindashboardx.panel_health import (
     overlay_chebur_states,
 )
 from bot.models import *
+from bot.server_cheatsheet import load_server_cheatsheet, sheet_server_rows
 from bot.referral_analytics import build_report, excel_response, parse_period, search_referrers
 
 from openpyxl import Workbook
@@ -801,6 +805,68 @@ def _server_install_done(server) -> bool:
     return bool(server.is_activated_vless and server.is_c3celeryty_activated)
 
 
+def _server_install_done_q():
+    return (
+        Q(node_role=Server.NODE_ROLE_HYSTERIA2, is_c3celeryty_activated=True)
+        | Q(
+            node_role__in=(Server.NODE_ROLE_OUTLINE, Server.NODE_ROLE_VLESS),
+            is_activated_vless=True,
+        )
+        | Q(node_role="", is_activated_vless=True, is_c3celeryty_activated=True)
+    )
+
+
+def _server_install_pending_q():
+    return (
+        Q(node_role=Server.NODE_ROLE_HYSTERIA2, is_c3celeryty_activated=False)
+        | Q(
+            node_role__in=(Server.NODE_ROLE_OUTLINE, Server.NODE_ROLE_VLESS),
+            is_activated_vless=False,
+        )
+        | (
+            Q(node_role="")
+            & (Q(is_activated_vless=False) | Q(is_c3celeryty_activated=False))
+        )
+    )
+
+
+class ServerInstallFilter(admin.SimpleListFilter):
+    title = "Установка"
+    parameter_name = "install"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("pending", "Не установлена"),
+            ("done", "Установлена"),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == "pending":
+            return queryset.filter(_server_install_pending_q())
+        if self.value() == "done":
+            return queryset.filter(_server_install_done_q())
+        return queryset
+
+
+class ServerChangeList(ChangeList):
+    """Все отфильтрованные строки на одной странице: поиск идёт по ним в браузере."""
+
+    def get_results(self, request):
+        self.list_per_page = max(self.queryset.count(), 1)
+        super().get_results(request)
+
+
+def _copy_button(label, value):
+    if not value:
+        return format_html("")
+    payload = base64.b64encode(str(value).encode("utf-8")).decode("ascii")
+    return format_html(
+        '<button type="button" class="srv-copy" data-copy-b64="{}">{}</button>',
+        payload,
+        label,
+    )
+
+
 @admin.action(description="Инициализировать выбранные серверы")
 def initialize_selected_servers(modeladmin, request, queryset):
     from apps.admindashboardx.tasks import initialize_server_task
@@ -907,6 +973,7 @@ class ServerAdminForm(forms.ModelForm):
 @admin.register(Server)
 class ServerAdmin(BaseAdmin):
     form = ServerAdminForm
+    change_list_template = "admin/bot/server/change_list.html"
 
     actions = [
         initialize_selected_servers,
@@ -960,14 +1027,71 @@ class ServerAdmin(BaseAdmin):
             ((url, color, label) for _role, label, url, color in links),
         )
 
+    @admin.display(description="IP Address", ordering="ip_address")
+    def ip_cell(self, obj):
+        ip = obj.ip_address or ""
+        if not ip:
+            return "—"
+        return format_html("<code>{}</code> ", ip) + _copy_button("копировать", ip)
+
+    @admin.display(description="Доступ")
+    def access_cell(self, obj):
+        user = obj.user or ""
+        password = obj.password or ""
+        ip = obj.ip_address or ""
+        country = ""
+        if obj.country_id:
+            country = str(obj.country)
+        card = "\n".join(
+            (
+                f"IP: {ip}",
+                f"Логин: {user}",
+                f"Пароль: {password}",
+                f"Хостинг: {obj.hosting or ''}",
+                f"Страна: {country}",
+                f"Протокол: {obj.get_node_role_display()}",
+            )
+        )
+        ssh = f"ssh {user}@{ip}" if user and ip else ""
+        sheet_url = "{}?view=sheet&sheet_server={}".format(
+            reverse("admin:bot_server_changelist"),
+            obj.pk,
+        )
+        html = format_html('<div class="srv-access">')
+        html += format_html("<div><code>{}</code> ", user or "—")
+        html += _copy_button("логин", user)
+        html += format_html("</div><div><code>{}</code> ", password or "—")
+        html += _copy_button("пароль", password)
+        html += format_html("</div><div>")
+        html += _copy_button("SSH", ssh)
+        html += _copy_button("карточка", card)
+        html += format_html(
+            ' <a class="srv-skip-search" href="{}">шпаргалка</a></div></div>',
+            sheet_url,
+        )
+        return html
+
     list_display = (
-        'hosting', 'country', 'ip_address', 'user', 'password', 'is_active',
-        'panel_available',
-        'node_role_label',
-        # 'panels_active',
-        'get_key_generated', 'created_at',
+        "hosting",
+        "country",
+        "ip_cell",
+        "access_cell",
+        "is_active",
+        "panel_available",
+        "node_role_label",
+        "get_key_generated",
+        "created_at",
     )
-    list_display_links = ('hosting',)
+    list_display_links = ("hosting",)
+    list_filter = (
+        ServerInstallFilter,
+        ("country", admin.RelatedOnlyFieldListFilter),
+        "node_role",
+        "is_active",
+        "is_activated_vless",
+        "is_c3celeryty_activated",
+    )
+    list_select_related = ("country",)
     fields = (
         'hosting', 'ip_address', 'user', 'password', 'max_keys', 'is_active', 'country',
         'node_role',
@@ -987,7 +1111,56 @@ class ServerAdmin(BaseAdmin):
         return fields
 
     def get_queryset(self, request):
-        return super().get_queryset(request).prefetch_related("health_states")
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("country")
+            .prefetch_related("health_states")
+        )
+
+    def get_changelist(self, request, **kwargs):
+        return ServerChangeList
+
+    def _server_shortcuts(self, request, sheet):
+        base = reverse("admin:bot_server_changelist")
+        items = (
+            ("Все", ""),
+            ("Активные", "is_active__exact=1"),
+            ("Без установки", "install=pending"),
+            ("SS", "node_role__exact=outline"),
+            ("VLESS", "node_role__exact=vless"),
+            ("Hysteria", "node_role__exact=hysteria2"),
+        )
+        current = request.GET.urlencode()
+        shortcuts = []
+        for label, query in items:
+            shortcuts.append(
+                {
+                    "label": label,
+                    "url": base if not query else f"{base}?{query}",
+                    "active": (not sheet) and current == query,
+                }
+            )
+        return shortcuts
+
+    def changelist_view(self, request, extra_context=None):
+        params = request.GET.copy()
+        sheet = params.get("view") == "sheet"
+        sheet_server = params.get("sheet_server") or ""
+        if "view" in params or "sheet_server" in params:
+            params.pop("view", None)
+            params.pop("sheet_server", None)
+            request.GET = params
+        extra = dict(extra_context or {})
+        extra["cheatsheet_active"] = sheet
+        extra["server_list_url"] = reverse("admin:bot_server_changelist")
+        extra["server_sheet_url"] = reverse("admin:bot_server_changelist") + "?view=sheet"
+        extra["server_shortcuts"] = self._server_shortcuts(request, sheet)
+        if sheet:
+            extra["server_cheatsheet"] = load_server_cheatsheet()
+            extra["sheet_server_id"] = sheet_server if str(sheet_server).isdigit() else ""
+            extra["sheet_servers"] = sheet_server_rows()
+        return super().changelist_view(request, extra_context=extra)
 
     def get_readonly_fields(self, request, obj=None):
         readonly = list(super().get_readonly_fields(request, obj))
