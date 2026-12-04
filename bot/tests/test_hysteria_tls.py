@@ -91,16 +91,17 @@ class SanitizeHysteriaUriTests(SimpleTestCase):
         self.assertEqual(out.count("insecure=1"), 1)
 
 
+
 class HysteriaRoleLinkTests(TestCase):
-    def _server(self, role):
+    def _server(self, role, *, pin="AB", sni="bing.com"):
         return Server.objects.create(
             hosting="hy",
             ip_address="10.9.3.1",
             is_active=True,
             is_c3celeryty_activated=True,
             node_role=role,
-            hysteria_tls_sni="bing.com",
-            hysteria_pin_sha256="AB",
+            hysteria_tls_sni=sni,
+            hysteria_pin_sha256=pin,
         )
 
     def _issue(self, subscription):
@@ -143,6 +144,31 @@ class HysteriaRoleLinkTests(TestCase):
         self.assertIn("obfs-password=keep-me", uri)
         self.assertIn("insecure=1&pinSHA256=AB", uri)
         self.assertEqual(uri.count("insecure=1"), 1)
+
+    def test_issue_uses_panel_pin_and_default_sni_when_server_meta_empty(self):
+        self._server(Server.NODE_ROLE_HYSTERIA2, pin="", sni="")
+        panel_pin = "939277F789BD5591EEE7DE7A45CF3B4E801560050D3F0B8C0330C52445F01FCC"
+        ok, uri = self._issue(
+            "hysteria2://u:p@10.9.3.1:443?obfs=salamander&obfs-password=keep-me"
+            f"&pinSHA256={panel_pin}\n"
+        )
+        self.assertTrue(ok, uri)
+        self.assertIn("sni=bing.com", uri)
+        self.assertIn(f"insecure=1&pinSHA256={panel_pin}", uri)
+        self.assertIn("obfs=salamander", uri)
+
+    def test_issue_rejects_when_pin_missing_on_server_and_in_panel_link(self):
+        self._server("", pin="", sni="")
+        ok, detail = self._issue("hysteria2://u:p@10.9.3.1:443?insecure=1\n")
+        self.assertFalse(ok)
+        self.assertIn("pinSHA256", detail)
+
+    def test_issue_defaults_sni_when_server_sni_empty(self):
+        self._server("", pin="AB", sni="")
+        ok, uri = self._issue("hysteria2://u:p@10.9.3.1:443?insecure=1\n")
+        self.assertTrue(ok, uri)
+        self.assertIn("sni=bing.com", uri)
+        self.assertIn("insecure=1&pinSHA256=AB", uri)
 
     def test_sanitize_requires_pin_and_sni(self):
         with self.assertRaises(ValueError):

@@ -20,6 +20,9 @@ from bot.main.MarzbanAPI import MarzbanAPI
 from bot.main.pasarguard_key_issue import try_delete_pasarguard_user
 from bot.models import Server
 
+
+_DEFAULT_HYSTERIA_SNI = "bing.com"
+
 def try_delete_celerity_user(telegram_user_id) -> None:
     """DELETE /users в Celerity; сетевые/прочие ошибки не пробрасываются (как на сайте)."""
     try:
@@ -124,6 +127,18 @@ def sanitize_hysteria2_uri_for_happ(
 
 
 
+def _default_hysteria_sni() -> str:
+    """SNI маскировки. Пустая настройка CELERITY_NODE_SNI — bing.com."""
+    raw = getattr(settings, "CELERITY_NODE_SNI", None)
+    sni = str(raw).strip() if raw else ""
+    return sni or _DEFAULT_HYSTERIA_SNI
+
+
+def _pin_sha256_from_uri(uri: str) -> str:
+    query = dict(parse_qsl(urlparse(uri).query, keep_blank_values=True))
+    return (query.get("pinSHA256") or "").replace(":", "").strip().upper()
+
+
 def hysteria2_uri_has_salamander(uri: str) -> bool:
     query = dict(parse_qsl(urlparse(uri).query, keep_blank_values=True))
     obfs = (query.get("obfs") or "").strip().lower()
@@ -199,6 +214,9 @@ def issue_hysteria2_tls_for_user(
     Удаляет пользователя в Marzban и Celerity, создаёт в Celerity, отдаёт ссылку
     с pinSHA256/SNI и insecure=1 перед pinSHA256.
 
+    Пустой pin в карточке сервера не мешает выдаче, если pinSHA256 уже есть
+    в ссылке панели. Пустой SNI заменяется на bing.com.
+
     Returns:
         (True, uri: str) или (False, сообщение_об_ошибке)
     """
@@ -254,16 +272,22 @@ def issue_hysteria2_tls_for_user(
         )
 
     server = _server_for_hysteria_issue(server_ip)
-    if not server or not server.hysteria_pin_sha256 or not server.hysteria_tls_sni:
+    if not server:
+        return False, f"Нода {server_ip}: сервер Celerity не найден."
+
+    server_pin = (server.hysteria_pin_sha256 or "").replace(":", "").strip().upper()
+    pin = server_pin or _pin_sha256_from_uri(uri)
+    if not pin:
         return False, (
-            f"Нода {server_ip}: нет hysteria TLS pin/SNI в БД. "
+            f"Нода {server_ip}: нет pinSHA256 ни в карточке сервера, ни в ссылке панели."
         )
+    sni = (server.hysteria_tls_sni or "").strip() or _default_hysteria_sni()
 
     try:
         uri = sanitize_hysteria2_uri_for_happ(
             uri,
-            sni=server.hysteria_tls_sni,
-            pin_sha256=server.hysteria_pin_sha256,
+            sni=sni,
+            pin_sha256=pin,
         )
     except ValueError as e:
         return False, str(e)
