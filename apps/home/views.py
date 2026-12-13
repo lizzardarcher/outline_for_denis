@@ -30,6 +30,10 @@ class PriceView(TemplateView):
 class OfertaView(TemplateView):
     template_name = 'home/oferta.html'
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['prices'] = Prices.objects.get(pk=1)
+        return context
 
 class PolicyView(TemplateView):
     template_name = 'home/policy.html'

@@ -177,6 +177,7 @@
         <div class="dv-card-header">
             <i class="fa fa-star" aria-hidden="true"></i>Премиум подписка
         </div>
+
         <div class="dv-card-body dv-sub-form">
             <p class="text-muted small mb-3">Продлите доступ к серверам на удобный срок.</p>
             <form class="d-flex flex-column" id="subscription-form" action="{% url 'ukassa_create_payment' %}" method="post">
@@ -203,7 +204,7 @@
                                 <p>Вы собираетесь оформить подписку на <b><span id="selectedSubscriptionText"></span></b>
                                     стоимостью <b><span id="selectedSubscriptionPrice"></span></b> руб.</p>
                                 <p class="mb-3">Пожалуйста, подтвердите свой выбор и ознакомьтесь с условиями.</p>
-                                <small class="mb-3 d-block text-muted">Спустя выбранный период (в течение 1го дня) подписка будет автоматически продлена на 1 месяц за 250 ₽.
+                                <small class="mb-3 d-block text-muted">Спустя выбранный период (в течение 1го дня) подписка будет автоматически продлена на 1 месяц за {{ subscription.price_1 }} ₽.
                                     Отменить подписку можно в любой момент у себя в профиле.</small>
 
                                 <div class="form-check mt-3">
