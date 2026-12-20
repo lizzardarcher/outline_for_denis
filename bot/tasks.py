@@ -1,6 +1,7 @@
 import traceback
 
 
+
 import paramiko
 from celery import shared_task
 from django.conf import settings
@@ -23,7 +24,7 @@ from bot.main.celerity_node_bootstrap import bootstrap_celerity_for_server
 from bot.main.marzban_node_bootstrap import bootstrap_marzban_for_server
 from bot.main.server_provision import provision_marzban_then_celerity, servers_pending_marzban_or_celerity
 from bot.models import Logging, Transaction, IncomeInfo, TelegramUser, TelegramBot, VpnKey, TelegramMessage
-from bot.models import Server
+from bot.models import Server, VpnSubscription
 
 
 
@@ -121,14 +122,29 @@ def update_user_subscription_status():
                                    message=f'[BOT] [Ошибка при автообновлении статуса подписки:\n{traceback.format_exc()}]',
                                    datetime=timezone.now())
 
-    vpn_keys = VpnKey.objects.filter(user__subscription_status=False).exclude(user_id__in=grace_ids)
-    for key in vpn_keys:
+    inactive_user_ids = set(
+        VpnKey.objects.filter(user__subscription_status=False)
+        .exclude(user_id__in=grace_ids)
+        .values_list("user_id", flat=True)
+    )
+    inactive_user_ids.update(
+        VpnSubscription.objects.filter(user__subscription_status=False)
+        .exclude(user_id__in=grace_ids)
+        .values_list("user_id", flat=True)
+    )
+    for user_pk in inactive_user_ids:
         try:
+            tg_user = TelegramUser.objects.filter(pk=user_pk).first()
+            if tg_user is None:
+                VpnKey.objects.filter(user_id=user_pk).delete()
+                VpnSubscription.objects.filter(user_id=user_pk).delete()
+                continue
             if getattr(settings, "VPN_MARZBAN_ENABLED", True):
-                MarzbanAPI().delete_user(username=str(key.user.user_id))
-            try_delete_pasarguard_user(key.user.user_id)
-            try_delete_celerity_user(key.user.user_id)
-            key.delete()
+                MarzbanAPI().delete_user(username=str(tg_user.user_id))
+            try_delete_pasarguard_user(tg_user.user_id)
+            try_delete_celerity_user(tg_user.user_id)
+            VpnKey.objects.filter(user=tg_user).delete()
+            VpnSubscription.objects.filter(user=tg_user).delete()
         except Exception:
             Logging.objects.create(category='bot', log_level='FATAL',
                                    message=f'[BOT] [Ошибка при удалении ключа:\n{traceback.format_exc()}]',

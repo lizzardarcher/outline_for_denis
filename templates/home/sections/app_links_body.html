@@ -1,3 +1,4 @@
+
 {% load static %}
 <style>
     .app-links-page .page-hero {
@@ -88,12 +89,12 @@
     <div class="page-hero text-center mb-4">
         <h2 class="h4 font-weight-bold mb-3 dv-panel-title" style="color: #13056e;">Приложения для подключения</h2>
         <p class="text-muted mb-2">
-            Установите клиент под ваш протокол, получите ключ в личном кабинете или боте и вставьте ссылку
-            доступа.
+            Установите Happ, Hiddify или v2rayNG, получите ссылку подписки в личном кабинете или боте
+            и импортируйте её в приложение.
         </p>
         <p class="text-muted small mb-0">
-            <strong>Outline</strong> и <strong>VLESS</strong> — стандартные варианты подключения. <strong>Hysteria&nbsp;2</strong>
-            — современный протокол на базе QUIC/UDP с высокой скоростью.
+            <strong>SS / VLESS</strong> и <strong>Hysteria&nbsp;2</strong> подключаются через одну ссылку подписки.
+            Outline нужен только если у вас ещё остался старый ключ <code>ss://</code>.
         </p>
     </div>
 
@@ -102,11 +103,11 @@
             <div class="card protocol-card protocol-card--outline w-100">
                 <div class="card-header d-flex align-items-center justify-content-between py-3">
                     <span>Outline</span>
-                    <span class="badge-soft bg-light text-success">Shadowsocks</span>
+                    <span class="badge-soft bg-light text-success">Старый ключ ss://</span>
                 </div>
                 <div class="card-body">
                     <p class="protocol-desc mb-2">
-                        Официальный клиент Jigsaw.
+                        Только для старого ключа Shadowsocks. Новую подписку Outline не импортирует.
                     </p>
                     <div class="download-grid">
                         <a class="btn btn-success" href="https://apps.apple.com/app/outline-app/id1356177741"
@@ -146,12 +147,12 @@
         <div class="col-lg-4 col-md-6 mb-4 d-flex align-items-stretch">
             <div class="card protocol-card protocol-card--vless w-100">
                 <div class="card-header d-flex align-items-center justify-content-between py-3">
-                    <span>VLESS</span>
-                    <span class="badge-soft bg-secondary text-white">Xray</span>
+                    <span>Happ / v2rayNG</span>
+                    <span class="badge-soft bg-secondary text-white">SS / VLESS</span>
                 </div>
                 <div class="card-body">
                     <p class="protocol-desc mb-2">
-                        Универсальные клиенты современных протоколов.
+                        Основные клиенты для подписки SS / VLESS. Импортируйте ссылку подписки.
                     </p>
                     <div class="download-grid">
                         <a class="btn btn-dark"
@@ -195,7 +196,7 @@
                 </div>
                 <div class="card-body">
                     <p class="protocol-desc mb-2">
-                        Быстрое и стабильное соединение.
+                        Клиенты для подписки Hysteria 2. Импортируйте ссылку подписки.
                     </p>
                     <div class="download-grid">
                         <a class="btn btn-primary" href="https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532"

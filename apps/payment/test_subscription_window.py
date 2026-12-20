@@ -1,4 +1,5 @@
 
+
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
@@ -17,7 +18,7 @@ from apps.payment.robokassa_subscription import (
     extend_telegram_user_subscription,
 )
 from apps.payment.subscription_window import renewal_due_q
-from bot.models import IncomeInfo, Prices, TelegramBot, TelegramUser, Transaction, VpnKey
+from bot.models import IncomeInfo, Prices, TelegramBot, TelegramUser, Transaction, VpnKey, VpnSubscription
 
 
 class RenewalWindowTest(TestCase):
@@ -186,6 +187,12 @@ class SubscriptionWipeGraceTest(TestCase):
             subscription_expiration=self.yesterday,
         )
         VpnKey.objects.create(user=self.user, key_id="key-wipe")
+        VpnSubscription.objects.create(
+            user=self.user,
+            panel=VpnSubscription.PANEL_MARZBAN,
+            protocol_group=VpnSubscription.PROTOCOL_SS_VLESS,
+            subscription_url="https://2010cloud.com/sub/wipe",
+        )
 
     @patch("bot.tasks.try_delete_celerity_user")
     @patch("bot.tasks.try_delete_pasarguard_user")
@@ -209,6 +216,7 @@ class SubscriptionWipeGraceTest(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.subscription_status)
         self.assertTrue(VpnKey.objects.filter(key_id="key-wipe").exists())
+        self.assertTrue(VpnSubscription.objects.filter(user=self.user).exists())
         marzban.assert_not_called()
 
     @patch("bot.tasks.try_delete_celerity_user")
@@ -222,3 +230,4 @@ class SubscriptionWipeGraceTest(TestCase):
         self.user.refresh_from_db()
         self.assertFalse(self.user.subscription_status)
         self.assertFalse(VpnKey.objects.filter(key_id="key-wipe").exists())
+        self.assertFalse(VpnSubscription.objects.filter(user=self.user).exists())

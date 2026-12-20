@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from urllib.parse import urlencode, quote
 
+
 import requests
 from yookassa import Configuration, Payment
 
@@ -27,14 +28,16 @@ from bot.models import Logging as lg
 from bot.main.utils import msg
 from bot.main.utils import markup
 
-from bot.main.vpn_key_issue import issue_vpn_key_for_user, logging_context_for_protocol
 from bot.main.vpn_key_lock import acquire_vpn_key_create_lock, release_vpn_key_create_lock
+from bot.main.vpn_subscription_issue import (
+    issue_vpn_subscription_for_user,
+    logging_context_for_subscription,
+)
 from bot.main.bot_ui import (
     active_key_summary,
     clear_ui_screen,
     format_screen,
-    parse_country_from_account_callback,
-    resolve_country_key_screen,
+    resolve_subscription_screen,
     schedule_payment_reminder,
     set_ui_screen,
     trail_for_callback,
@@ -635,17 +638,18 @@ async def callback_query_handlers(call):
                     manage_body = active_key_summary(user) + msg.choose_protocol
                     await edit_screen(call, manage_body, reply_markup=markup.choose_protocol(user=user))
 
-                elif 'country' in data:
-                    protocol = data[1] if len(data) > 1 else ''
+                elif 'protocol_ss_vless' in data or 'protocol_hysteria2' in data or 'protocol_outline' in data or 'protocol_vless' in data:
+                    if 'protocol_hysteria2' in data:
+                        protocol_group = 'hysteria2'
+                    else:
+                        protocol_group = 'ss_vless'
                     if user.subscription_status:
-                        country = return_matches(country_list, data[-1])[0] if data else None
-                        if country:
-                            screen = resolve_country_key_screen(user, country, protocol)
-                            await edit_screen(
-                                call,
-                                screen.text,
-                                reply_markup=screen.reply_markup,
-                            )
+                        screen = resolve_subscription_screen(user, protocol_group)
+                        await edit_screen(
+                            call,
+                            screen.text,
+                            reply_markup=screen.reply_markup,
+                        )
                     else:
                         await edit_screen(
                             call,
@@ -653,25 +657,11 @@ async def callback_query_handlers(call):
                             reply_markup=markup.get_subscription(),
                         )
 
-                elif 'protocol_outline' in data:
+                elif 'country' in data:
                     await edit_screen(
                         call,
-                        msg.avail_location_choice,
-                        reply_markup=markup.get_avail_location('outline'),
-                    )
-
-                elif 'protocol_vless' in data:
-                    await edit_screen(
-                        call,
-                        msg.avail_location_choice,
-                        reply_markup=markup.get_avail_location('vless'),
-                    )
-
-                elif 'protocol_hysteria2' in data:
-                    await edit_screen(
-                        call,
-                        msg.avail_location_choice,
-                        reply_markup=markup.get_avail_location('hysteria2'),
+                        active_key_summary(user) + msg.choose_protocol,
+                        reply_markup=markup.choose_protocol(user=user),
                     )
 
 
@@ -679,60 +669,49 @@ async def callback_query_handlers(call):
 
                     if 'swap_confirm' in call.data:
                         protocol = call.data.split(':')[1]
-                        country_name = parse_country_from_account_callback(call.data, protocol)
                         await edit_screen(
                             call,
                             msg.swap_key_confirm,
-                            reply_markup=markup.swap_key_confirm(country_name, protocol),
+                            reply_markup=markup.swap_key_confirm(protocol=protocol),
                         )
 
-                    elif 'get_new_key' in call.data or 'swap_key' in call.data:
+                    elif 'get_new_sub' in call.data or 'swap_sub' in call.data or 'get_new_key' in call.data or 'swap_key' in call.data:
                         protocol = call.data.split(':')[1]
+                        if protocol in ('outline', 'vless'):
+                            protocol = 'ss_vless'
                         if user.subscription_status:
                             try:
-                                country_name = parse_country_from_account_callback(call.data, protocol)
-                                country_obj = Country.objects.filter(name=country_name).first()
-                                if not country_obj:
-                                    await edit_screen(
-                                        call,
-                                        "Страна не найдена.",
-                                        reply_markup=markup.start(user=user),
-                                    )
-                                    return
-
                                 if not acquire_vpn_key_create_lock(user.user_id):
                                     await edit_screen(
                                         call,
-                                        "Ключ уже создаётся. Подождите немного и попробуйте снова.",
-                                        reply_markup=markup.key_menu(country_name, protocol),
+                                        "Подписка уже создаётся. Подождите немного и попробуйте снова.",
+                                        reply_markup=markup.key_menu(protocol=protocol),
                                     )
                                     return
 
                                 try:
                                     await edit_screen(
                                         call,
-                                        "Ожидайте, ключи генерируются...",
+                                        "Ожидайте, подписка создаётся...",
                                         reply_markup=InlineKeyboardMarkup(),
                                     )
-                                    ok, result_msg, access_url = issue_vpn_key_for_user(
-                                        user, country_obj, protocol
+                                    ok, result_msg, access_url = issue_vpn_subscription_for_user(
+                                        user, protocol
                                     )
                                     if not ok:
                                         await edit_screen(
                                             call,
                                             result_msg,
-                                            reply_markup=markup.get_new_key(country_name, protocol),
+                                            reply_markup=markup.get_new_key(protocol=protocol),
                                         )
                                         return
 
-                                    vpn_key = VpnKey.objects.filter(user=user).select_related("server").first()
-                                    server = vpn_key.server if vpn_key else None
                                     Logging.objects.create(
                                         category="vpn",
                                         log_level=" INFO",
                                         message=(
-                                            f"[BOT] [Новый ключ создан] "
-                                            f"{logging_context_for_protocol(protocol, country_obj, server)}"
+                                            f"[BOT] [Новая VPN-подписка создана] "
+                                            f"{logging_context_for_subscription(protocol)}"
                                         ),
                                         datetime=datetime.now(),
                                         user=user,
@@ -740,13 +719,24 @@ async def callback_query_handlers(call):
 
                                     await edit_screen(
                                         call,
-                                        f"{msg.key_avail}\n<code>{access_url or (vpn_key.access_url if vpn_key else '')}</code>",
-                                        reply_markup=markup.key_menu(country_name, protocol),
+                                        f"{msg.key_avail}\n<code>{access_url or ''}</code>",
+                                        reply_markup=markup.key_menu(protocol=protocol),
                                     )
                                 finally:
                                     release_vpn_key_create_lock(user.user_id)
-                            except:
-                                ...
+                            except Exception:
+                                Logging.objects.create(
+                                    category="vpn",
+                                    log_level="FATAL",
+                                    message=f"[BOT] [Ошибка создания VPN-подписки]\n{traceback.format_exc()}",
+                                    datetime=datetime.now(),
+                                    user=user,
+                                )
+                                await edit_screen(
+                                    call,
+                                    "Ошибка создания подписки. Попробуйте позже.",
+                                    reply_markup=markup.choose_protocol(user=user),
+                                )
                         else:
                             await edit_screen(
                                 call,

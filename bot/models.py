@@ -320,6 +320,45 @@ class VpnKey(models.Model):
         verbose_name_plural = 'VPN Ключи'
 
 
+class VpnSubscription(models.Model):
+    PANEL_MARZBAN = "marzban"
+    PANEL_CELERITY = "celerity"
+    PANEL_CHOICES = (
+        (PANEL_MARZBAN, "Marzban"),
+        (PANEL_CELERITY, "Celerity"),
+    )
+
+    PROTOCOL_SS_VLESS = "ss_vless"
+    PROTOCOL_HYSTERIA2 = "hysteria2"
+    PROTOCOL_CHOICES = (
+        (PROTOCOL_SS_VLESS, "SS / VLESS"),
+        (PROTOCOL_HYSTERIA2, "Hysteria2"),
+    )
+
+    user = models.OneToOneField(
+        TelegramUser,
+        on_delete=models.CASCADE,
+        related_name="vpn_subscription",
+        verbose_name="Пользователь",
+    )
+    panel = models.CharField(max_length=16, choices=PANEL_CHOICES, verbose_name="Панель")
+    protocol_group = models.CharField(
+        max_length=16,
+        choices=PROTOCOL_CHOICES,
+        verbose_name="Тип подписки",
+    )
+    subscription_url = models.CharField(max_length=2000, verbose_name="Ссылка подписки")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Создано")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Обновлено")
+
+    def __str__(self):
+        return f"{self.user} {self.protocol_group} ({self.panel})"
+
+    class Meta:
+        verbose_name = "VPN подписка"
+        verbose_name_plural = "VPN подписки"
+
+
 class Server(models.Model):
 
     NODE_ROLE_LEGACY = ""
@@ -561,6 +600,7 @@ class WithdrawalRequest(models.Model):
     class Meta:
         verbose_name = 'Запрос на вывод средств'
         verbose_name_plural = 'Запросы на вывод средств'
+
 
 
 LOG_LEVEL = (

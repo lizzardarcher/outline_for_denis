@@ -12,6 +12,7 @@ PROXY_DOMAIN = 'https://tm3949.craftum.io'
 
 
 
+
 # DEBUG = True
 DEBUG = False
 
@@ -65,6 +66,11 @@ VPN_VLESS_LINK_SOURCE = (os.getenv('VPN_VLESS_LINK_SOURCE') or 'pasarguard').str
 VPN_MARZBAN_ENABLED = os.getenv('VPN_MARZBAN_ENABLED', 'True').lower() in ('1', 'true', 'yes')
 C3CELERYTY_API_ENDPOINT = os.getenv('C3CELERYTY_API_ENDPOINT')
 C3CELERYTY_API_KEY= os.getenv('C3CELERYTY_API_KEY')
+MARZBAN_SUBSCRIPTION_HOST = (os.getenv("MARZBAN_SUBSCRIPTION_HOST") or "2010cloud.com").strip()
+CELERITY_SUBSCRIPTION_HOST = (os.getenv("CELERITY_SUBSCRIPTION_HOST") or "0810cloud.com").strip()
+CELERITY_SUBSCRIPTION_PATH_PREFIX = (
+    os.getenv("CELERITY_SUBSCRIPTION_PATH_PREFIX") or "/api/files"
+).strip()
 
 # Логин формы панели. API-ключ obfs не сохраняет, его пишет только эта сессия.
 CELERITY_PANEL_USERNAME = os.getenv('CELERITY_PANEL_USERNAME', '')
@@ -212,7 +218,7 @@ JAZZMIN_SETTINGS = {
 
     "hide_apps": [],
 
-    "hide_models": ["bot.UserProfile"],
+    "hide_models": ["bot.UserProfile", "bot.VpnKey"],
 
     "icons": {
         "auth": "fas fa-users-cog",
@@ -225,6 +231,7 @@ JAZZMIN_SETTINGS = {
         "bot.TelegramUser": "fa-solid fa-user",
         "bot.Server": "fa-solid fa-server",
         "bot.VpnKey": "fa-solid fa-key",
+        "bot.VpnSubscription": "fa-solid fa-link",
         "bot.Country": "fa-solid fa-globe",
 
         "bot.ReferralSettings": "fa-solid fa-gears",

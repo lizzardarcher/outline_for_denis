@@ -1,7 +1,7 @@
+
 import traceback
 from datetime import timedelta, datetime, date
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -21,13 +21,14 @@ from apps.payment.cryptocloud_common import is_cryptocloud_allowed_for_user
 
 
 from bot.main.celerity_key_issue import persist_hysteria2_insecure
-from bot.main.server_protocol import countries_for_protocol, protocol_country_payload
-from bot.main.vpn_key_issue import issue_vpn_key_for_user, logging_context_for_protocol
 from bot.main.vpn_key_lock import acquire_vpn_key_create_lock, release_vpn_key_create_lock
-from bot.models import VpnKey, Server, TelegramUser, Country, Prices, UserProfile, ReferralSettings, TelegramReferral, \
+from bot.main.vpn_subscription_issue import (
+    issue_vpn_subscription_for_user,
+    logging_context_for_subscription,
+    protocol_group_label,
+)
+from bot.models import VpnKey, VpnSubscription, Server, TelegramUser, Prices, UserProfile, ReferralSettings, TelegramReferral, \
     Transaction, Logging, SiteNotification, SiteNotificationState
-
-KEY_LIMIT = settings.KEY_LIMIT
 
 
 
@@ -64,14 +65,20 @@ class ProfileView(LoginRequiredMixin, SuccessMessageMixin, TemplateView):
         context['servers'] = exclude_panel_down_servers(
             Server.objects.filter(is_active=True)
         ).values_list('country__name_for_app', flat=True).distinct()
+        context['vpn_subscription'] = VpnSubscription.objects.filter(user=tg_user).first()
+        context['vpn_subscription_label'] = (
+            protocol_group_label(context['vpn_subscription'].protocol_group)
+            if context['vpn_subscription']
+            else ""
+        )
         try:
             context['vpn_key'] = VpnKey.objects.select_related('user', 'server', 'server__country').get(user=tg_user)
             persist_hysteria2_insecure(context['vpn_key'])
         except VpnKey.DoesNotExist:
             context['vpn_key'] = None
+        if context['vpn_subscription']:
+            context['vpn_key'] = None
         context['total_users'] = TelegramUser.objects.count()
-        context['countries'] = countries_for_protocol("outline")
-        context['protocol_countries'] = protocol_country_payload()
         context['subscription'] = Prices.objects.get(id=1)
 
         from apps.payment.retention_offer import is_retention_offer_available, special_month_price
@@ -189,7 +196,7 @@ class CancelSubscriptionView(LoginRequiredMixin, TemplateView):
 
 
 class CreateNewKeyView(LoginRequiredMixin, View):
-    _BUSY_MESSAGE = "Ключ уже создаётся. Подождите немного и обновите страницу."
+    _BUSY_MESSAGE = "Подписка уже создаётся. Подождите немного и обновите страницу."
 
     def _wants_json(self, request):
         if request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -206,26 +213,35 @@ class CreateNewKeyView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         messages.info(
             request,
-            "Создание ключа выполняется через форму в личном кабинете. "
-            "Если ключ уже создаётся — подождите и обновите страницу.",
+            "Создание подписки выполняется через форму в личном кабинете. "
+            "Если подписка уже создаётся — подождите и обновите страницу.",
         )
         return redirect("profile")
 
     def post(self, request, *args, **kwargs):
-        country_name = (request.POST.get("country") or "").strip()
-        protocol = (request.POST.get("protocol") or "").strip().lower()
+        protocol_group = (
+            request.POST.get("protocol_group")
+            or request.POST.get("protocol")
+            or ""
+        ).strip().lower()
         wants_json = self._wants_json(request)
 
-        if not country_name or not protocol:
-            message = "Ошибка создания ключа! Не указана страна или протокол."
+        if not protocol_group:
+            message = "Ошибка создания подписки! Не указан тип подключения."
             if wants_json:
                 return self._json(ok=False, message=message, status=400)
             messages.error(request, message)
             return redirect("profile")
 
-        country = get_object_or_404(Country, name=country_name)
         user_profile = get_object_or_404(UserProfile, user=request.user)
         user = user_profile.telegram_user
+
+        if not user.subscription_status:
+            message = "Ошибка создания подписки! Нет активной оплаты."
+            if wants_json:
+                return self._json(ok=False, message=message, status=403)
+            messages.error(request, message)
+            return redirect("profile")
 
         if not acquire_vpn_key_create_lock(user.user_id):
             if wants_json:
@@ -234,16 +250,14 @@ class CreateNewKeyView(LoginRequiredMixin, View):
             return redirect("profile")
 
         try:
-            ok, message, access_url = issue_vpn_key_for_user(user, country, protocol)
+            ok, message, access_url = issue_vpn_subscription_for_user(user, protocol_group)
             if ok:
-                vpn_key = VpnKey.objects.filter(user=user).select_related("server", "server__country").first()
-                server = vpn_key.server if vpn_key else None
                 Logging.objects.create(
                     category="web",
                     log_level=" INFO",
                     message=(
-                        f"[WEB] [Новый ключ создан] "
-                        f"{logging_context_for_protocol(protocol, country, server)}"
+                        f"[WEB] [Новая VPN-подписка создана] "
+                        f"{logging_context_for_subscription(protocol_group)}"
                     ),
                     datetime=datetime.now(),
                     user=user,
@@ -261,13 +275,13 @@ class CreateNewKeyView(LoginRequiredMixin, View):
             Logging.objects.create(
                 category="web",
                 log_level=" FATAL",
-                message=f"[WEB] [ошибка создания ключа] [{protocol}]",
+                message=f"[WEB] [ошибка создания VPN-подписки] [{protocol_group}]",
                 datetime=datetime.now(),
                 user=user,
             )
             fatal_message = (
-                "Ошибка создания ключа! На сервере возникли проблемы технического характера. "
-                "Попробуйте позже или выберите другой протокол"
+                "Ошибка создания подписки! На сервере возникли проблемы технического характера. "
+                "Попробуйте позже или выберите другой тип подключения"
             )
             if wants_json:
                 return self._json(ok=False, message=fatal_message, status=500)

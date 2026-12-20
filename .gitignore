@@ -1,5 +1,6 @@
 .idea
 .venv
+.venv-win
 .env
 db.sqlite3
 /bot/main/vless/conf.py

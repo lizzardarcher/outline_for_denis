@@ -89,13 +89,45 @@
 </style>
 
 <div class="dv-main-info mb-4">
-    {# ——— Текущий ключ ——— #}
+    {# ——— Текущая VPN-подписка или старый ключ ——— #}
     <div class="card dv-card">
         <div class="dv-card-header">
-            <i class="fa fa-key" aria-hidden="true"></i>Текущий ключ
+            <i class="fa fa-link" aria-hidden="true"></i>
+            {% if vpn_subscription and vpn_subscription.subscription_url %}
+                Текущая подписка
+            {% elif vpn_key and vpn_key.access_url %}
+                Текущий ключ
+            {% else %}
+                Подключение
+            {% endif %}
         </div>
         <div class="dv-card-body">
-            {% if vpn_key and vpn_key.access_url %}
+            {% if vpn_subscription and vpn_subscription.subscription_url %}
+                <div class="d-flex flex-wrap align-items-center mb-2">
+                    <span class="badge badge-primary dv-badge-proto text-black mr-2">{{ vpn_subscription_label }}</span>
+                </div>
+                <div id="vpnkey"
+                     class="dv-key-box d-none d-lg-block"
+                     role="button"
+                     tabindex="0"
+                     onclick="copyToClipboardKey('{{ vpn_subscription.subscription_url|escapejs }}')"
+                     onkeypress="if(event.key==='Enter')copyToClipboardKey('{{ vpn_subscription.subscription_url|escapejs }}')">
+                    <div class="dv-key-meta">Нажмите, чтобы скопировать ссылку подписки</div>
+                    <div class="dv-key-preview">{{ vpn_subscription.subscription_url|truncatechars:68 }}</div>
+                </div>
+                <div id="vpnkey-sm"
+                     class="dv-key-box d-lg-none text-center"
+                     role="button"
+                     tabindex="0"
+                     onclick="copyToClipboardKeySM('{{ vpn_subscription.subscription_url|escapejs }}')">
+                    <div class="dv-key-meta mb-1">Копировать подписку</div>
+                    <span class="small text-success font-weight-bold">Нажми сюда</span>
+                </div>
+                <p class="small text-muted mt-3 mb-0">
+                    Импортируйте ссылку в Happ, Hiddify или v2rayNG и выберите сервер уже в приложении.
+                    Российские сервисы через VPN не открываются.
+                </p>
+            {% elif vpn_key and vpn_key.access_url %}
                 <div class="d-flex flex-wrap align-items-center mb-2">
                     {% if vpn_key.protocol %}
                         <span class="badge badge-primary dv-badge-proto text-black mr-2">{{ vpn_key.protocol|upper }}</span>
@@ -110,7 +142,7 @@
                      tabindex="0"
                      onclick="copyToClipboardKey('{{ vpn_key.access_url|escapejs }}')"
                      onkeypress="if(event.key==='Enter')copyToClipboardKey('{{ vpn_key.access_url|escapejs }}')">
-                    <div class="dv-key-meta">Нажмите, чтобы скопировать полностью</div>
+                    <div class="dv-key-meta">Старый ключ. Нажмите, чтобы скопировать полностью</div>
                     <div class="dv-key-preview">{{ vpn_key.access_url|truncatechars:68 }}</div>
                 </div>
                 <div id="vpnkey-sm"
@@ -124,50 +156,61 @@
                         <div class="small text-muted mt-2 mb-0">{{ vpn_key.server.country.name_for_app }}</div>
                     {% endif %}
                 </div>
+                <p class="small text-muted mt-3 mb-0">
+                    Этот ключ продолжит работать, пока вы не получите новую подписку.
+                    Если ключ Outline (`ss://`), его можно вставить в приложение Outline.
+                </p>
             {% else %}
                 <div class="dv-empty-key mb-0">
                     <i class="fa fa-inbox fa-2x mb-2 d-block text-muted" style="opacity: .5"></i>
-                    У вас пока нет активного VPN-ключа.<br>
-                    <span class="small">Оформите подписку и создайте ключ ниже.</span>
+                    У вас пока нет активной VPN-подписки.<br>
+                    <span class="small">Оформите оплату и получите ссылку подписки ниже.</span>
                 </div>
             {% endif %}
         </div>
     </div>
 
-    {# ——— Смена ключа ——— #}
+    {# ——— Выдача подписки ——— #}
     <div class="card dv-card">
         <div class="dv-card-header">
-            <i class="fa fa-cogs" aria-hidden="true"></i>Локация и протокол
+            <i class="fa fa-cogs" aria-hidden="true"></i>Тип подключения
         </div>
         <div class="dv-card-body dv-section-actions">
-            {% if vpn_key and vpn_key.access_url %}
+            {% if vpn_subscription and vpn_subscription.subscription_url %}
                 <p class="text-muted small mb-3">
-                    Сейчас выбрано:
-                    <strong>{{ vpn_key.protocol|upper|default:"-" }}</strong>
-                    {% if vpn_key.server and vpn_key.server.country %}
-                        · {{ vpn_key.server.country.name_for_app }}
-                    {% endif %}
+                    Сейчас выдана подписка:
+                    <strong>{{ vpn_subscription_label }}</strong>
                 </p>
+            {% elif vpn_key and vpn_key.access_url %}
+                <p class="text-muted small mb-3">
+                    Сейчас активен старый ключ. Получите подписку: выберите SS/VLESS или Hysteria2.
+                    Страну выбирать не нужно.
+                </p>
+
             {% else %}
                 <p class="text-muted small mb-3 mb-md-0">
-                    Создайте ключ: выберите страну и протокол в окне настройки.
+                    Получите подписку: выберите SS/VLESS или Hysteria2. Страну выбирать не нужно.
                 </p>
             {% endif %}
             {% if request.user.profile.telegram_user.subscription_status %}
-                {% if vpn_key and vpn_key.access_url %}
+                {% if vpn_subscription and vpn_subscription.subscription_url %}
                     <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#change_key">
-                        <i class="fa fa-refresh"></i> Сменить ключ
+                        <i class="fa fa-refresh"></i> Обновить подписку
+                    </button>
+                {% elif vpn_key and vpn_key.access_url %}
+                    <button type="button" class="btn btn-info" data-toggle="modal" data-target="#change_key">
+                        <i class="fa fa-plus"></i> Получить подписку
                     </button>
                 {% else %}
                     <button type="button" class="btn btn-info" data-toggle="modal" data-target="#change_key">
-                        <i class="fa fa-plus"></i> Создать ключ
+                        <i class="fa fa-plus"></i> Получить подписку
                     </button>
                 {% endif %}
             {% else %}
-                <button type="button" class="btn btn-outline-secondary" disabled title="Нужна активная подписка">
-                    <i class="fa fa-ban"></i> Подписка не активна
+                <button type="button" class="btn btn-outline-secondary" disabled title="Нужна активная оплата">
+                    <i class="fa fa-ban"></i> Оплата не активна
                 </button>
-                <p class="small text-muted mt-2 mb-0">Активируйте подписку ниже, чтобы получить доступ к ключам.</p>
+                <p class="small text-muted mt-2 mb-0">Активируйте оплату ниже, чтобы получить ссылку подписки.</p>
             {% endif %}
         </div>
     </div>
@@ -314,38 +357,26 @@
         <div class="modal-content" style="border-radius: 12px; overflow: hidden;">
             <div class="modal-header border-0 pb-0">
                 <h5 class="modal-title font-weight-bold" id="change_keyLabel" style="color: #13056e;">
-                    <i class="fa fa-sliders mr-2"></i>Настройка VPN-ключа
+                    <i class="fa fa-sliders mr-2"></i>Получение VPN-подписки
                 </h5>
             </div>
             <div class="modal-body pt-2">
                 <form id="create-vpn-key-form" action="{% url 'get_new_key' %}" method="post">
                     {% csrf_token %}
 
-                    {{ protocol_countries|json_script:"protocol-countries" }}
                     <div id="create-vpn-key-alert" class="alert d-none mb-3" role="alert"></div>
-                    <div class="form-group">
-                        <label for="country" class="font-weight-bold">Страна</label>
-                        <select class="form-control" id="country" name="country" style="border-radius: 8px;">
-                            {% for country in countries %}
-
-                                <option value="{{ country.name }}">{{ country.name_for_app }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
                     <div class="form-group mb-0">
-                        <label for="protocol" class="font-weight-bold">Протокол</label>
-                        <select class="form-control" id="protocol" name="protocol" style="border-radius: 8px;"
+                        <label for="protocol_group" class="font-weight-bold">Тип подключения</label>
+                        <select class="form-control" id="protocol_group" name="protocol_group" style="border-radius: 8px;"
                                 aria-describedby="protocol-hint">
-
+                            <option value="ss_vless">SS / VLESS</option>
                             <option value="hysteria2">Hysteria2</option>
-                            <option value="vless">VLESS</option>
-                            <option value="outline">Outline</option>
                         </select>
                         <p id="protocol-hint" class="small text-muted mt-2 mb-0">
-                            <strong>Hysteria2</strong> — нужен клиент с поддержкой QUIC (например NekoBox, sing-box);
-                            ссылки на клиенты — в разделе
-                            «<a href="{% url 'profile' %}?section=app-links">Приложения для подключения</a>», блок Hysteria&nbsp;2.
-                            <strong>VLESS / Outline</strong> — обычные клиенты на той же странице.
+                            Страну выбирать не нужно: в подписке будут доступны все серверы выбранного типа.
+                            Импортируйте ссылку в Happ, Hiddify или v2rayNG.
+                            Список клиентов — в разделе
+                            «<a href="{% url 'profile' %}?section=app-links">Приложения для подключения</a>».
                         </p>
                     </div>
                     <div class="modal-footer border-0 px-0 pb-1 pt-3">
@@ -354,7 +385,7 @@
                             <span class="create-vpn-key-submit-text">Подтвердить</span>
                             <span class="create-vpn-key-submit-spinner d-none">
                                 <span class="spinner-border spinner-border-sm mr-1" role="status" aria-hidden="true"></span>
-                                Создаём ключ…
+                                Создаём подписку…
                             </span>
                         </button>
                     </div>
@@ -369,41 +400,6 @@
     var form = document.getElementById('create-vpn-key-form');
     if (!form) {
         return;
-    }
-
-    var protocolSelect = document.getElementById('protocol');
-    var countrySelect = document.getElementById('country');
-    var protocolCountriesNode = document.getElementById('protocol-countries');
-    var protocolCountries = {};
-    if (protocolCountriesNode) {
-        try {
-            protocolCountries = JSON.parse(protocolCountriesNode.textContent || '{}');
-        } catch (e) {
-            protocolCountries = {};
-        }
-    }
-
-    function fillCountries() {
-        if (!protocolSelect || !countrySelect || !protocolCountriesNode) {
-            return;
-        }
-        var items = protocolCountries[protocolSelect.value] || [];
-        var current = countrySelect.value;
-        countrySelect.innerHTML = '';
-        items.forEach(function (item) {
-            var option = document.createElement('option');
-            option.value = item.name;
-            option.textContent = item.label;
-            countrySelect.appendChild(option);
-        });
-        if (current) {
-            countrySelect.value = current;
-        }
-    }
-
-    if (protocolSelect) {
-        protocolSelect.addEventListener('change', fillCountries);
-        fillCountries();
     }
 
     var submitBtn = document.getElementById('create-vpn-key-submit');
@@ -476,7 +472,7 @@
                     window.location.href = '/dashboard/profile/?section=main-info';
                     return;
                 }
-                var message = data.message || 'Не удалось создать ключ. Попробуйте позже.';
+                var message = data.message || 'Не удалось создать подписку. Попробуйте позже.';
                 showAlert(message, data.busy ? 'info' : 'danger');
             })
             .catch(function () {
@@ -489,7 +485,45 @@
 })();
 </script>
 
-{% if vpn_key and vpn_key.access_url %}
+{% if vpn_subscription and vpn_subscription.subscription_url %}
+<script>
+    function copyToClipboardKey(text) {
+        navigator.clipboard.writeText(text)
+            .then(() => {
+                var el = document.getElementById('vpnkey');
+                if (el) {
+                    el.querySelector('.dv-key-preview').textContent = 'Скопировано в буфер обмена!';
+                    setTimeout(() => {
+                        el.querySelector('.dv-key-preview').textContent = "{{ vpn_subscription.subscription_url|truncatechars:68|escapejs }}";
+                    }, 2000);
+                }
+            })
+            .catch(function (err) {
+                console.error('Ошибка при копировании: ', err);
+                alert("Не удалось скопировать текст.");
+            });
+    }
+
+    function copyToClipboardKeySM(text) {
+        navigator.clipboard.writeText(text)
+            .then(() => {
+                var el = document.getElementById('vpnkey-sm');
+                if (el) {
+                    var hint = el.querySelector('.small.text-success');
+                    if (hint) {
+                        var prev = hint.textContent;
+                        hint.textContent = 'Скопировано!';
+                        setTimeout(function () { hint.textContent = prev; }, 2000);
+                    }
+                }
+            })
+            .catch(function (err) {
+                console.error('Ошибка при копировании: ', err);
+                alert("Не удалось скопировать текст.");
+            });
+    }
+</script>
+{% elif vpn_key and vpn_key.access_url %}
 <script>
     function copyToClipboardKey(text) {
         navigator.clipboard.writeText(text)
