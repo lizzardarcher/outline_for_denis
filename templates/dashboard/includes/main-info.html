@@ -97,8 +97,10 @@
                 Текущая подписка
             {% elif vpn_key and vpn_key.access_url %}
                 Текущий ключ
-            {% else %}
+            {% elif subscription_link_enabled %}
                 Подключение
+            {% else %}
+                Текущий ключ
             {% endif %}
         </div>
         <div class="dv-card-body">
@@ -142,7 +144,7 @@
                      tabindex="0"
                      onclick="copyToClipboardKey('{{ vpn_key.access_url|escapejs }}')"
                      onkeypress="if(event.key==='Enter')copyToClipboardKey('{{ vpn_key.access_url|escapejs }}')">
-                    <div class="dv-key-meta">Старый ключ. Нажмите, чтобы скопировать полностью</div>
+                    <div class="dv-key-meta">{% if subscription_link_enabled %}Старый ключ. {% endif %}Нажмите, чтобы скопировать полностью</div>
                     <div class="dv-key-preview">{{ vpn_key.access_url|truncatechars:68 }}</div>
                 </div>
                 <div id="vpnkey-sm"
@@ -157,60 +159,101 @@
                     {% endif %}
                 </div>
                 <p class="small text-muted mt-3 mb-0">
-                    Этот ключ продолжит работать, пока вы не получите новую подписку.
-                    Если ключ Outline (`ss://`), его можно вставить в приложение Outline.
+                    {% if subscription_link_enabled %}
+                        Этот ключ продолжит работать, пока вы не получите новую подписку.
+                        Если ключ Outline (`ss://`), его можно вставить в приложение Outline.
+                    {% else %}
+                        Вставьте ключ в приложение выбранного протокола.
+                    {% endif %}
                 </p>
             {% else %}
                 <div class="dv-empty-key mb-0">
                     <i class="fa fa-inbox fa-2x mb-2 d-block text-muted" style="opacity: .5"></i>
-                    У вас пока нет активной VPN-подписки.<br>
-                    <span class="small">Оформите оплату и получите ссылку подписки ниже.</span>
+                    {% if subscription_link_enabled %}
+                        У вас пока нет активной VPN-подписки.<br>
+                        <span class="small">Оформите оплату и получите ссылку подписки ниже.</span>
+                    {% else %}
+                        У вас пока нет активного VPN-ключа.<br>
+                        <span class="small">Оформите подписку и создайте ключ ниже.</span>
+                    {% endif %}
                 </div>
             {% endif %}
         </div>
     </div>
 
+
     {# ——— Выдача подписки ——— #}
     <div class="card dv-card">
         <div class="dv-card-header">
-            <i class="fa fa-cogs" aria-hidden="true"></i>Тип подключения
+            <i class="fa fa-cogs" aria-hidden="true"></i>{% if subscription_link_enabled %}Тип подключения{% else %}Локация и протокол{% endif %}
         </div>
         <div class="dv-card-body dv-section-actions">
-            {% if vpn_subscription and vpn_subscription.subscription_url %}
-                <p class="text-muted small mb-3">
-                    Сейчас выдана подписка:
-                    <strong>{{ vpn_subscription_label }}</strong>
-                </p>
-            {% elif vpn_key and vpn_key.access_url %}
-                <p class="text-muted small mb-3">
-                    Сейчас активен старый ключ. Получите подписку: выберите SS/VLESS или Hysteria2.
-                    Страну выбирать не нужно.
-                </p>
-
+            {% if subscription_link_enabled %}
+                {% if vpn_subscription and vpn_subscription.subscription_url %}
+                    <p class="text-muted small mb-3">
+                        Сейчас выдана подписка:
+                        <strong>{{ vpn_subscription_label }}</strong>
+                    </p>
+                {% elif vpn_key and vpn_key.access_url %}
+                    <p class="text-muted small mb-3">
+                        Сейчас активен старый ключ. Получите подписку: выберите SS/VLESS или Hysteria2.
+                        Страну выбирать не нужно.
+                    </p>
+                {% else %}
+                    <p class="text-muted small mb-3 mb-md-0">
+                        Получите подписку: выберите SS/VLESS или Hysteria2. Страну выбирать не нужно.
+                    </p>
+                {% endif %}
             {% else %}
-                <p class="text-muted small mb-3 mb-md-0">
-                    Получите подписку: выберите SS/VLESS или Hysteria2. Страну выбирать не нужно.
-                </p>
+                {% if vpn_subscription and vpn_subscription.subscription_url %}
+                    <p class="text-muted small mb-3">
+                        Сейчас активна ссылка подписки. Она продолжит работать, пока вы не создадите новый ключ.
+                    </p>
+                {% elif vpn_key and vpn_key.access_url %}
+                    <p class="text-muted small mb-3">
+                        Сейчас выбрано:
+                        <strong>{{ vpn_key.protocol|upper|default:"-" }}</strong>
+                        {% if vpn_key.server and vpn_key.server.country %}
+                            · {{ vpn_key.server.country.name_for_app }}
+                        {% endif %}
+                    </p>
+                {% else %}
+                    <p class="text-muted small mb-3 mb-md-0">
+                        Создайте ключ: выберите страну и протокол в окне настройки.
+                    </p>
+                {% endif %}
             {% endif %}
             {% if request.user.profile.telegram_user.subscription_status %}
-                {% if vpn_subscription and vpn_subscription.subscription_url %}
-                    <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#change_key">
-                        <i class="fa fa-refresh"></i> Обновить подписку
-                    </button>
+                {% if subscription_link_enabled %}
+                    {% if vpn_subscription and vpn_subscription.subscription_url %}
+                        <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#change_key">
+                            <i class="fa fa-refresh"></i> Обновить подписку
+                        </button>
+                    {% else %}
+                        <button type="button" class="btn btn-info" data-toggle="modal" data-target="#change_key">
+                            <i class="fa fa-plus"></i> Получить подписку
+                        </button>
+                    {% endif %}
                 {% elif vpn_key and vpn_key.access_url %}
-                    <button type="button" class="btn btn-info" data-toggle="modal" data-target="#change_key">
-                        <i class="fa fa-plus"></i> Получить подписку
+                    <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#change_key">
+                        <i class="fa fa-refresh"></i> Сменить ключ
                     </button>
                 {% else %}
                     <button type="button" class="btn btn-info" data-toggle="modal" data-target="#change_key">
-                        <i class="fa fa-plus"></i> Получить подписку
+                        <i class="fa fa-plus"></i> Создать ключ
                     </button>
                 {% endif %}
             {% else %}
                 <button type="button" class="btn btn-outline-secondary" disabled title="Нужна активная оплата">
                     <i class="fa fa-ban"></i> Оплата не активна
                 </button>
-                <p class="small text-muted mt-2 mb-0">Активируйте оплату ниже, чтобы получить ссылку подписки.</p>
+                <p class="small text-muted mt-2 mb-0">
+                    {% if subscription_link_enabled %}
+                        Активируйте оплату ниже, чтобы получить ссылку подписки.
+                    {% else %}
+                        Активируйте подписку ниже, чтобы получить доступ к ключам.
+                    {% endif %}
+                </p>
             {% endif %}
         </div>
     </div>
@@ -357,7 +400,7 @@
         <div class="modal-content" style="border-radius: 12px; overflow: hidden;">
             <div class="modal-header border-0 pb-0">
                 <h5 class="modal-title font-weight-bold" id="change_keyLabel" style="color: #13056e;">
-                    <i class="fa fa-sliders mr-2"></i>Получение VPN-подписки
+                    <i class="fa fa-sliders mr-2"></i>{% if subscription_link_enabled %}Получение VPN-подписки{% else %}Создание ключа{% endif %}
                 </h5>
             </div>
             <div class="modal-body pt-2">
@@ -365,6 +408,7 @@
                     {% csrf_token %}
 
                     <div id="create-vpn-key-alert" class="alert d-none mb-3" role="alert"></div>
+                    {% if subscription_link_enabled %}
                     <div class="form-group mb-0">
                         <label for="protocol_group" class="font-weight-bold">Тип подключения</label>
                         <select class="form-control" id="protocol_group" name="protocol_group" style="border-radius: 8px;"
@@ -379,13 +423,39 @@
                             «<a href="{% url 'profile' %}?section=app-links">Приложения для подключения</a>».
                         </p>
                     </div>
+                    {% else %}
+                    {{ protocol_countries|json_script:"protocol-countries" }}
+                    <div class="form-group">
+                        <label for="country" class="font-weight-bold">Страна</label>
+                        <select class="form-control" id="country" name="country" style="border-radius: 8px;">
+                            {% for country in countries %}
+                                <option value="{{ country.name }}">{{ country.name_for_app }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group mb-0">
+                        <label for="protocol" class="font-weight-bold">Протокол</label>
+                        <select class="form-control" id="protocol" name="protocol" style="border-radius: 8px;"
+                                aria-describedby="protocol-hint">
+                            <option value="hysteria2">Hysteria2</option>
+                            <option value="vless">VLESS</option>
+                            <option value="outline">Outline</option>
+                        </select>
+                        <p id="protocol-hint" class="small text-muted mt-2 mb-0">
+                            <strong>Hysteria2</strong> — нужен клиент с поддержкой QUIC (например NekoBox, sing-box);
+                            ссылки на клиенты — в разделе
+                            «<a href="{% url 'profile' %}?section=app-links">Приложения для подключения</a>», блок Hysteria&nbsp;2.
+                            <strong>VLESS / Outline</strong> — обычные клиенты на той же странице.
+                        </p>
+                    </div>
+                    {% endif %}
                     <div class="modal-footer border-0 px-0 pb-1 pt-3">
                         <button type="button" class="btn btn-light border" data-dismiss="modal">Отмена</button>
                         <button type="submit" id="create-vpn-key-submit" class="btn btn-primary px-4">
                             <span class="create-vpn-key-submit-text">Подтвердить</span>
                             <span class="create-vpn-key-submit-spinner d-none">
                                 <span class="spinner-border spinner-border-sm mr-1" role="status" aria-hidden="true"></span>
-                                Создаём подписку…
+                                {% if subscription_link_enabled %}Создаём подписку…{% else %}Создаём ключ…{% endif %}
                             </span>
                         </button>
                     </div>
@@ -400,6 +470,41 @@
     var form = document.getElementById('create-vpn-key-form');
     if (!form) {
         return;
+    }
+
+    var protocolSelect = document.getElementById('protocol');
+    var countrySelect = document.getElementById('country');
+    var protocolCountriesNode = document.getElementById('protocol-countries');
+    var protocolCountries = {};
+    if (protocolCountriesNode) {
+        try {
+            protocolCountries = JSON.parse(protocolCountriesNode.textContent || '{}');
+        } catch (e) {
+            protocolCountries = {};
+        }
+    }
+
+    function fillCountries() {
+        if (!protocolSelect || !countrySelect || !protocolCountriesNode) {
+            return;
+        }
+        var items = protocolCountries[protocolSelect.value] || [];
+        var current = countrySelect.value;
+        countrySelect.innerHTML = '';
+        items.forEach(function (item) {
+            var option = document.createElement('option');
+            option.value = item.name;
+            option.textContent = item.label;
+            countrySelect.appendChild(option);
+        });
+        if (current) {
+            countrySelect.value = current;
+        }
+    }
+
+    if (protocolSelect) {
+        protocolSelect.addEventListener('change', fillCountries);
+        fillCountries();
     }
 
     var submitBtn = document.getElementById('create-vpn-key-submit');
@@ -472,7 +577,7 @@
                     window.location.href = '/dashboard/profile/?section=main-info';
                     return;
                 }
-                var message = data.message || 'Не удалось создать подписку. Попробуйте позже.';
+                var message = data.message || '{% if subscription_link_enabled %}Не удалось создать подписку. Попробуйте позже.{% else %}Не удалось создать ключ. Попробуйте позже.{% endif %}';
                 showAlert(message, data.busy ? 'info' : 'danger');
             })
             .catch(function () {

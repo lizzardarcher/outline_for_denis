@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 
-
 import asyncio
 from dataclasses import dataclass
 from typing import Any, Optional, Sequence, Tuple
@@ -11,6 +10,7 @@ from django.core.cache import cache
 
 from bot.main.celerity_key_issue import persist_hysteria2_insecure
 from bot.main.utils import markup, msg
+from bot.main.vpn_access_mode import subscription_link_enabled
 from bot.main.vpn_subscription_issue import protocol_group_label
 from bot.models import Country, TelegramUser, VpnKey, VpnSubscription
 
@@ -95,10 +95,12 @@ def trail_for_callback(call_data: str, data: list) -> Tuple[str, ...]:
             return ("Главная", "Профиль", "Подписка отменена")
         if "swap_confirm" in call_data:
             proto = data[1] if len(data) > 1 else ""
-            return ("Главная", "Управление VPN", _protocol_label(proto), "Обновление подписки")
+            action = "Обновление подписки" if subscription_link_enabled() else "Замена ключа"
+            return ("Главная", "Управление VPN", _protocol_label(proto), action)
         if "get_new_sub" in call_data or "swap_sub" in call_data or "get_new_key" in call_data or "swap_key" in call_data:
             proto = data[1] if len(data) > 1 else ""
-            return ("Главная", "Управление VPN", _protocol_label(proto), "Подписка")
+            action = "Подписка" if subscription_link_enabled() else "Ключ"
+            return ("Главная", "Управление VPN", _protocol_label(proto), action)
 
     return tuple(parts)
 
@@ -184,7 +186,13 @@ def resolve_subscription_screen(user: TelegramUser, protocol_group: str) -> Subs
 def active_key_summary(user: TelegramUser) -> str:
     sub = VpnSubscription.objects.filter(user=user).first()
     if sub and sub.subscription_url:
-        return f"<i>Активная подписка: {protocol_group_label(sub.protocol_group)}</i>\n\n"
+        notice = ""
+        if not subscription_link_enabled():
+            notice = f"{msg.legacy_subscription_notice}\n"
+        return (
+            f"<i>Активная подписка: {protocol_group_label(sub.protocol_group)}</i>\n"
+            f"{notice}\n"
+        )
     vpn_key = (
         VpnKey.objects.filter(user=user)
         .select_related("server", "server__country")
@@ -196,10 +204,12 @@ def active_key_summary(user: TelegramUser) -> str:
     if vpn_key.server and vpn_key.server.country:
         country_label = vpn_key.server.country.name_for_app
     proto = (vpn_key.protocol or "").upper()
-    return (
-        f"<i>Активный старый ключ: {proto}, {country_label}</i>\n"
-        f"{msg.legacy_key_notice}\n\n"
-    )
+    if subscription_link_enabled():
+        return (
+            f"<i>Активный старый ключ: {proto}, {country_label}</i>\n"
+            f"{msg.legacy_key_notice}\n\n"
+        )
+    return f"<i>Активный ключ: {proto}, {country_label}</i>\n\n"
 
 
 def parse_country_from_account_callback(call_data: str, protocol: str) -> str:
@@ -227,6 +237,18 @@ def resolve_country_key_screen(
         .select_related("server", "server__country")
         .first()
     )
+
+    sub = VpnSubscription.objects.filter(user=user).first()
+    if (not key or not key.access_url) and sub and sub.subscription_url:
+        return CountryKeyScreen(
+            text=(
+                f"{msg.legacy_subscription_notice}\n\n"
+                f"{msg.key_avail}\n<code>{sub.subscription_url}</code>\n\n"
+                f"Нажмите «Получить ключ», чтобы перейти на ключ для {selected_display}."
+            ),
+            reply_markup=markup.get_new_key(country_name, protocol),
+            menu_country=country_name,
+        )
 
     if not key or not key.access_url or (key.protocol or "").lower() != protocol:
         return CountryKeyScreen(

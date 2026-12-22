@@ -1,5 +1,3 @@
-
-
 import os
 
 from datetime import datetime
@@ -226,6 +224,39 @@ class TransactionInline(TabularInlinePaginated, admin.TabularInline):
             return True
 
 
+class VpnKeyInline(admin.TabularInline):
+    model = VpnKey
+    list_display_links = ('key_id', 'access_url')
+    show_change_link = True
+    fields = ('created_at', 'server', 'method', 'access_url', )
+    readonly_fields = ('created_at', 'server', 'method', 'access_url',)
+    extra = 0
+
+    def has_add_permission(self, request, obj=None):
+        if request.user.username == SUPPORT_ACCOUNT:
+            return False
+        if not DEBUG:
+            return False
+        else:
+            return True
+
+    def has_delete_permission(self, request, obj=None):
+        if request.user.username == SUPPORT_ACCOUNT:
+            return False
+        if not DEBUG:
+            return False
+        else:
+            return True
+
+    def has_change_permission(self, request, obj=None):
+        if request.user.username == SUPPORT_ACCOUNT:
+            return False
+        if not DEBUG:
+            return False
+        else:
+            return True
+
+
 class VpnSubscriptionInline(admin.TabularInline):
     model = VpnSubscription
     extra = 0
@@ -359,6 +390,7 @@ class TelegramUserAdmin(admin.ModelAdmin):
     empty_value_display = '---'
     inlines = [
         TransactionInline,
+        VpnKeyInline,
         VpnSubscriptionInline,
         # WithdrawalRequestInline,
         LogInline
@@ -750,6 +782,20 @@ class ReferralSettingAdmin(BaseAdmin):
 class IncomeInfoAdmin(BaseAdmin):
     exclude = ('user_balance_total',)
     inlines = [TransactionInline]
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(VpnKey)
+class VpnKeyAdmin(BaseAdmin):
+    list_display = ('user', 'server', 'access_url', 'created_at')
+    list_display_links = ('user', 'server', 'access_url', 'created_at')
+    fields = ('user', 'server', 'access_url', 'created_at')
+    readonly_fields = ('user', 'server', 'access_url', 'created_at')
+    search_fields = ('access_url',)
+    list_filter = ('server',)
+    ordering = ['server']
 
     def has_add_permission(self, request):
         return False

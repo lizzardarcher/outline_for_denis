@@ -1,4 +1,3 @@
-
 from unittest.mock import patch
 
 from django.test import TestCase, override_settings
@@ -150,3 +149,49 @@ class VpnSubscriptionIssueTests(TestCase):
         sub = VpnSubscription.objects.get(user=self.user)
         self.assertEqual(sub.protocol_group, VpnSubscription.PROTOCOL_HYSTERIA2)
         self.assertEqual(sub.subscription_url, url)
+
+
+class VpnKeyIssueDeletesSubscriptionTests(TestCase):
+    def setUp(self):
+        self.country = Country.objects.create(name="DE", name_for_app="Германия")
+        Server.objects.create(
+            hosting="mb",
+            ip_address="10.0.0.1",
+            country=self.country,
+            is_active=True,
+            is_activated_vless=True,
+        )
+        self.user = TelegramUser.objects.create(
+            user_id=303,
+            username="keyuser",
+            first_name="Key",
+            subscription_status=True,
+        )
+        VpnSubscription.objects.create(
+            user=self.user,
+            panel=VpnSubscription.PANEL_MARZBAN,
+            protocol_group=VpnSubscription.PROTOCOL_SS_VLESS,
+            subscription_url="https://2010cloud.com/sub/keep-until-key",
+        )
+
+    @patch("bot.main.vpn_key_issue.try_delete_celerity_user")
+    @patch("bot.main.vpn_key_issue._create_vless_outline_users")
+    def test_successful_key_issue_deletes_subscription(self, create_users, _del_cel):
+        from bot.main.vpn_key_issue import issue_vpn_key_for_user
+
+        create_users.return_value = {"links": ["vless://10.0.0.1:443"]}
+        ok, _message, url = issue_vpn_key_for_user(self.user, self.country, "vless")
+        self.assertTrue(ok)
+        self.assertEqual(url, "vless://10.0.0.1:443")
+        self.assertTrue(VpnKey.objects.filter(user=self.user, access_url=url).exists())
+        self.assertFalse(VpnSubscription.objects.filter(user=self.user).exists())
+
+    @patch("bot.main.vpn_key_issue.try_delete_celerity_user")
+    @patch("bot.main.vpn_key_issue._create_vless_outline_users", side_effect=ValueError("panel down"))
+    def test_failed_key_issue_keeps_subscription(self, _create_users, _del_cel):
+        from bot.main.vpn_key_issue import issue_vpn_key_for_user
+
+        ok, _message, url = issue_vpn_key_for_user(self.user, self.country, "vless")
+        self.assertFalse(ok)
+        self.assertIsNone(url)
+        self.assertTrue(VpnSubscription.objects.filter(user=self.user).exists())

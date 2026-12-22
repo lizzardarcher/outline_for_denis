@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+
 from typing import Optional, Tuple
 
 from django.conf import settings
@@ -9,7 +10,7 @@ from bot.main.celerity_key_issue import issue_hysteria2_tls_for_user, try_delete
 
 from apps.admindashboardx.panel_health import exclude_panel_down_servers
 from bot.main.server_protocol import pick_server_for_protocol
-from bot.models import Country, Server, TelegramUser, VpnKey
+from bot.models import Country, Server, TelegramUser, VpnKey, VpnSubscription
 
 KEY_LIMIT = settings.KEY_LIMIT
 
@@ -160,6 +161,7 @@ def issue_vpn_key_for_user(
             method=method,
             port=1040,
         )
+        VpnSubscription.objects.filter(user=user).delete()
         return True, "Новый ключ создан!", access_url
 
     if protocol == "hysteria2":
@@ -187,6 +189,7 @@ def issue_vpn_key_for_user(
             method="hysteria2",
             port=443,
         )
+        VpnSubscription.objects.filter(user=user).delete()
         return True, "Новый ключ создан!", result
 
     return False, "Ошибка создания ключа! Неизвестный протокол.", None

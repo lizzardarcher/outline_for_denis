@@ -1,4 +1,3 @@
-
 {% load static %}
 <style>
     .app-links-page .page-hero {
@@ -89,12 +88,22 @@
     <div class="page-hero text-center mb-4">
         <h2 class="h4 font-weight-bold mb-3 dv-panel-title" style="color: #13056e;">Приложения для подключения</h2>
         <p class="text-muted mb-2">
-            Установите Happ, Hiddify или v2rayNG, получите ссылку подписки в личном кабинете или боте
-            и импортируйте её в приложение.
+            {% if subscription_link_enabled %}
+                Установите Happ, Hiddify или v2rayNG, получите ссылку подписки в личном кабинете или боте
+                и импортируйте её в приложение.
+            {% else %}
+                Установите клиент под ваш протокол, получите ключ в личном кабинете или боте и вставьте ссылку
+                доступа.
+            {% endif %}
         </p>
         <p class="text-muted small mb-0">
-            <strong>SS / VLESS</strong> и <strong>Hysteria&nbsp;2</strong> подключаются через одну ссылку подписки.
-            Outline нужен только если у вас ещё остался старый ключ <code>ss://</code>.
+            {% if subscription_link_enabled %}
+                <strong>SS / VLESS</strong> и <strong>Hysteria&nbsp;2</strong> подключаются через одну ссылку подписки.
+                Outline нужен только если у вас ещё остался старый ключ <code>ss://</code>.
+            {% else %}
+                <strong>Outline</strong> и <strong>VLESS</strong> — стандартные варианты подключения. <strong>Hysteria&nbsp;2</strong>
+                — современный протокол на базе QUIC/UDP с высокой скоростью.
+            {% endif %}
         </p>
     </div>
 
@@ -103,11 +112,15 @@
             <div class="card protocol-card protocol-card--outline w-100">
                 <div class="card-header d-flex align-items-center justify-content-between py-3">
                     <span>Outline</span>
-                    <span class="badge-soft bg-light text-success">Старый ключ ss://</span>
+                    <span class="badge-soft bg-light text-success">{% if subscription_link_enabled %}Старый ключ ss://{% else %}Shadowsocks{% endif %}</span>
                 </div>
                 <div class="card-body">
                     <p class="protocol-desc mb-2">
-                        Только для старого ключа Shadowsocks. Новую подписку Outline не импортирует.
+                        {% if subscription_link_enabled %}
+                            Только для старого ключа Shadowsocks. Новую подписку Outline не импортирует.
+                        {% else %}
+                            Официальный клиент Jigsaw.
+                        {% endif %}
                     </p>
                     <div class="download-grid">
                         <a class="btn btn-success" href="https://apps.apple.com/app/outline-app/id1356177741"
@@ -148,11 +161,15 @@
             <div class="card protocol-card protocol-card--vless w-100">
                 <div class="card-header d-flex align-items-center justify-content-between py-3">
                     <span>Happ / v2rayNG</span>
-                    <span class="badge-soft bg-secondary text-white">SS / VLESS</span>
+                    <span class="badge-soft bg-secondary text-white">{% if subscription_link_enabled %}SS / VLESS{% else %}VLESS{% endif %}</span>
                 </div>
                 <div class="card-body">
                     <p class="protocol-desc mb-2">
-                        Основные клиенты для подписки SS / VLESS. Импортируйте ссылку подписки.
+                        {% if subscription_link_enabled %}
+                            Основные клиенты для подписки SS / VLESS. Импортируйте ссылку подписки.
+                        {% else %}
+                            Клиенты для ключа VLESS. Вставьте ссылку доступа в приложение.
+                        {% endif %}
                     </p>
                     <div class="download-grid">
                         <a class="btn btn-dark"

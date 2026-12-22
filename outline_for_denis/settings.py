@@ -12,7 +12,6 @@ PROXY_DOMAIN = 'https://tm3949.craftum.io'
 
 
 
-
 # DEBUG = True
 DEBUG = False
 
@@ -64,6 +63,7 @@ MARZBAN_NODE_CERT_FILE = os.getenv('MARZBAN_NODE_CERT_FILE')
 VPN_PASARGUARD_DUAL_WRITE = os.getenv('VPN_PASARGUARD_DUAL_WRITE', 'True').lower() in ('1', 'true', 'yes')
 VPN_VLESS_LINK_SOURCE = (os.getenv('VPN_VLESS_LINK_SOURCE') or 'pasarguard').strip().lower()
 VPN_MARZBAN_ENABLED = os.getenv('VPN_MARZBAN_ENABLED', 'True').lower() in ('1', 'true', 'yes')
+SUBSCRIPTION_LINK = os.getenv('SUBSCRIPTION_LINK', 'False').lower() in ('1', 'true', 'yes')
 C3CELERYTY_API_ENDPOINT = os.getenv('C3CELERYTY_API_ENDPOINT')
 C3CELERYTY_API_KEY= os.getenv('C3CELERYTY_API_KEY')
 MARZBAN_SUBSCRIPTION_HOST = (os.getenv("MARZBAN_SUBSCRIPTION_HOST") or "2010cloud.com").strip()
@@ -218,7 +218,7 @@ JAZZMIN_SETTINGS = {
 
     "hide_apps": [],
 
-    "hide_models": ["bot.UserProfile", "bot.VpnKey"],
+    "hide_models": ["bot.UserProfile"],
 
     "icons": {
         "auth": "fas fa-users-cog",
@@ -325,6 +325,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.home.context_processors.subscription_link_enabled',
             ],
         },
     },

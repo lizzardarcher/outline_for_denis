@@ -4,14 +4,13 @@ from telebot.types import InlineKeyboardButton
 from telebot.types import LabeledPrice
 from telebot.types import ShippingOption
 
-
-
 import django_orm
 from bot.models import Prices, Country, TelegramUser, Server
 
 from apps.payment.cryptocloud_common import is_cryptocloud_allowed_for_user
 
 from bot.main.server_protocol import countries_for_protocol
+from bot.main.vpn_access_mode import subscription_link_enabled
 
 
 btn_back = InlineKeyboardButton(text=f'🔙 Назад', callback_data=f'back')
@@ -49,42 +48,72 @@ def start(user: TelegramUser = None):
 
 def choose_protocol(user: TelegramUser = None):
     markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton(text="SS / VLESS", callback_data="protocol_ss_vless"))
-    markup.add(InlineKeyboardButton(text="⚡ Hysteria2", callback_data="protocol_hysteria2"))
+    if subscription_link_enabled():
+        markup.add(InlineKeyboardButton(text="SS / VLESS", callback_data="protocol_ss_vless"))
+        markup.add(InlineKeyboardButton(text="⚡ Hysteria2", callback_data="protocol_hysteria2"))
+    else:
+        markup.add(InlineKeyboardButton(text="⚡ Hysteria2", callback_data="protocol_hysteria2"))
+        markup.add(InlineKeyboardButton(text=f'🚀 VLESS', callback_data=f'protocol_vless'))
+        markup.add(InlineKeyboardButton(text=f'🔑 OUTLINE', callback_data=f'protocol_outline'))
     markup.add(btn_back)
     return markup
 
 
 def download_app():
     markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton(
-        text='📱 iPhone/iPad (Happ)',
-        url='https://apps.apple.com/ru/app/happ-proxy-utility-plus/id6746188973',
-    ))
-    markup.add(InlineKeyboardButton(
-        text='📱 Android (Hiddify)',
-        url='https://play.google.com/store/apps/details?id=app.hiddify.com&hl=ru',
-    ))
-    markup.add(InlineKeyboardButton(
-        text='📱 Android (v2rayNG)',
-        url='https://play.google.com/store/apps/details?id=com.v2ray.ang&hl=ru',
-    ))
-    markup.add(InlineKeyboardButton(
-        text='📺 Android TV (v2raytun)',
-        url='https://play.google.com/store/apps/details?id=com.v2raytun.android&hl=ru',
-    ))
-    markup.add(InlineKeyboardButton(
-        text='💻 Windows (Hiddify)',
-        url='https://github.com/hiddify/hiddify-app/releases',
-    ))
-    markup.add(InlineKeyboardButton(
-        text='💻 macOS (Happ)',
-        url='https://apps.apple.com/ru/app/happ-proxy-utility-plus/id6746188973',
-    ))
-    markup.add(InlineKeyboardButton(
-        text='💻 Linux (Hiddify)',
-        url='https://github.com/hiddify/hiddify-app/releases',
-    ))
+    if subscription_link_enabled():
+        markup.add(InlineKeyboardButton(
+            text='📱 iPhone/iPad (Happ)',
+            url='https://apps.apple.com/ru/app/happ-proxy-utility-plus/id6746188973',
+        ))
+        markup.add(InlineKeyboardButton(
+            text='📱 Android (Hiddify)',
+            url='https://play.google.com/store/apps/details?id=app.hiddify.com&hl=ru',
+        ))
+        markup.add(InlineKeyboardButton(
+            text='📱 Android (v2rayNG)',
+            url='https://play.google.com/store/apps/details?id=com.v2ray.ang&hl=ru',
+        ))
+        markup.add(InlineKeyboardButton(
+            text='📺 Android TV (v2raytun)',
+            url='https://play.google.com/store/apps/details?id=com.v2raytun.android&hl=ru',
+        ))
+        markup.add(InlineKeyboardButton(
+            text='💻 Windows (Hiddify)',
+            url='https://github.com/hiddify/hiddify-app/releases',
+        ))
+        markup.add(InlineKeyboardButton(
+            text='💻 macOS (Happ)',
+            url='https://apps.apple.com/ru/app/happ-proxy-utility-plus/id6746188973',
+        ))
+        markup.add(InlineKeyboardButton(
+            text='💻 Linux (Hiddify)',
+            url='https://github.com/hiddify/hiddify-app/releases',
+        ))
+    else:
+        markup.add(InlineKeyboardButton(text=f'📱 iPhone/iPad (Outline)',
+                                        url=f'https://itunes.apple.com/app/outline-app/id1356177741'))
+        markup.add(InlineKeyboardButton(text=f'📱 Android (Outline)',
+                                        url=f'https://play.google.com/store/apps/details?id=org.outline.android.client'))
+        markup.add(InlineKeyboardButton(text=f'📺 Android TV (Outline)',
+                                        url=f'https://github.com/agolyud/VPN_Outline_TV/releases/'))
+        markup.add(InlineKeyboardButton(text=f'💻 Windows (Outline)',
+                                        url=f'https://github.com/Jigsaw-Code/outline-apps/releases/download/v1.10.1/Outline-Client.exe'))
+        markup.add(InlineKeyboardButton(text=f'💻 MacOS (Outline)',
+                                        url=f'https://apps.apple.com/ru/app/outline-secure-internet-access/id1356178125'))
+        markup.add(InlineKeyboardButton(text=f'💻 Linux (Outline)',
+                                        url=f'https://s3.amazonaws.com/outline-releases/client/linux/stable/Outline-Client.AppImage'))
+        markup.add(InlineKeyboardButton(text=f'📱 iPhone/iPad (Vless)',
+                                        url=f'https://apps.apple.com/ru/app/happ-proxy-utility-plus/id6746188973'))
+        markup.add(InlineKeyboardButton(text=f'📱 Android (Vless)',
+                                        url=f'https://play.google.com/store/apps/details?id=dev.hexasoftware.v2box&hl=ru&pli=1'))
+        markup.add(InlineKeyboardButton(text=f'📺 Android TV (Vless)',
+                                        url=f'https://play.google.com/store/apps/details?id=com.v2raytun.android&hl=ru&pli=1'))
+        markup.add(InlineKeyboardButton(text=f'💻 Windows (Vless)',
+                                        url=f'https://github.com/InvisibleManVPN/InvisibleMan-XRayClient/releases'))
+        markup.add(InlineKeyboardButton(text=f'💻 MacOS (Vless)',
+                                        url=f'https://disk.yandex.ru/d/lbLtZZ_7KMsbmw'))
+        markup.add(InlineKeyboardButton(text=f'💻 Linux (Vless)', url=f'https://snapcraft.io/v4freedom'))
     markup.add(InlineKeyboardButton(text=f'Приложение установлено 👌', callback_data=f'app_installed'))
     markup.add(btn_back)
     return markup
@@ -249,8 +278,11 @@ def choose_special_price():
 
 def key_menu(country: str = "", protocol: str = ""):
     markup = InlineKeyboardMarkup()
-    protocol = protocol or "ss_vless"
-    btn1 = InlineKeyboardButton(text='🔃 Обновить подписку', callback_data=f'account:{protocol}:swap_confirm')
+    if subscription_link_enabled():
+        protocol = protocol or "ss_vless"
+        btn1 = InlineKeyboardButton(text='🔃 Обновить подписку', callback_data=f'account:{protocol}:swap_confirm')
+    else:
+        btn1 = InlineKeyboardButton(text=f'🔃 Заменить ключ', callback_data=f'account:{protocol}:swap_confirm_{country}')
     btn2 = InlineKeyboardButton(text=f'❔ Помощь', callback_data=f'help')
     markup.row(btn1, btn2)
     markup.row(btn_back)
@@ -259,19 +291,33 @@ def key_menu(country: str = "", protocol: str = ""):
 
 def swap_key_confirm(country: str = "", protocol: str = ""):
     markup = InlineKeyboardMarkup()
-    protocol = protocol or "ss_vless"
-    markup.add(
-        InlineKeyboardButton(
-            text='✅ Да, обновить',
-            callback_data=f'account:{protocol}:swap_sub',
+    if subscription_link_enabled():
+        protocol = protocol or "ss_vless"
+        markup.add(
+            InlineKeyboardButton(
+                text='✅ Да, обновить',
+                callback_data=f'account:{protocol}:swap_sub',
+            )
         )
-    )
-    markup.add(
-        InlineKeyboardButton(
-            text='❌ Отмена',
-            callback_data=f'protocol_{protocol}',
+        markup.add(
+            InlineKeyboardButton(
+                text='❌ Отмена',
+                callback_data=f'protocol_{protocol}',
+            )
         )
-    )
+    else:
+        markup.add(
+            InlineKeyboardButton(
+                text='✅ Да, заменить',
+                callback_data=f'account:{protocol}:swap_key_{country}',
+            )
+        )
+        markup.add(
+            InlineKeyboardButton(
+                text='❌ Отмена',
+                callback_data=f'country:{protocol}:{country}',
+            )
+        )
     markup.row(btn_back)
     return markup
 
@@ -284,8 +330,11 @@ def credentials_back():
 
 def get_new_key(country: str = "", protocol: str = ""):
     markup = InlineKeyboardMarkup()
-    protocol = protocol or "ss_vless"
-    btn1 = InlineKeyboardButton(text='🔑 Получить подписку', callback_data=f'account:{protocol}:get_new_sub')
+    if subscription_link_enabled():
+        protocol = protocol or "ss_vless"
+        btn1 = InlineKeyboardButton(text='🔑 Получить подписку', callback_data=f'account:{protocol}:get_new_sub')
+    else:
+        btn1 = InlineKeyboardButton(text=f'🔑 Получить ключ', callback_data=f'account:{protocol}:get_new_key_{country}')
     markup.row(btn1)
     markup.row(btn_back)
     return markup
