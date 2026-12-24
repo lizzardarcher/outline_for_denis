@@ -1,0 +1,16 @@
+
+[Unit]
+Description=Telegram subscription test bot
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/outline
+Environment="PYTHONPATH=/opt/outline"
+ExecStart=/opt/outline/venv/bin/python3 /opt/outline/bot/main/sub_test_bot.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
