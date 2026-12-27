@@ -1,6 +1,7 @@
 import traceback
 from datetime import timedelta, datetime, date
 
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -67,18 +68,22 @@ class ProfileView(LoginRequiredMixin, SuccessMessageMixin, TemplateView):
         context['servers'] = exclude_panel_down_servers(
             Server.objects.filter(is_active=True)
         ).values_list('country__name_for_app', flat=True).distinct()
-        context['vpn_subscription'] = VpnSubscription.objects.filter(user=tg_user).first()
+        vpn_subscriptions = list(
+            VpnSubscription.objects.filter(user=tg_user).order_by("protocol_group")
+        )
+        for sub in vpn_subscriptions:
+            sub.protocol_label = protocol_group_label(sub.protocol_group)
+        context['vpn_subscriptions'] = vpn_subscriptions
+        context['vpn_subscription'] = vpn_subscriptions[0] if vpn_subscriptions else None
         context['vpn_subscription_label'] = (
-            protocol_group_label(context['vpn_subscription'].protocol_group)
-            if context['vpn_subscription']
-            else ""
+            vpn_subscriptions[0].protocol_label if vpn_subscriptions else ""
         )
         try:
             context['vpn_key'] = VpnKey.objects.select_related('user', 'server', 'server__country').get(user=tg_user)
             persist_hysteria2_insecure(context['vpn_key'])
         except VpnKey.DoesNotExist:
             context['vpn_key'] = None
-        if context['vpn_subscription']:
+        if vpn_subscriptions:
             context['vpn_key'] = None
         context['subscription_link_enabled'] = subscription_link_enabled()
         context['countries'] = countries_for_protocol("outline")

@@ -1,18 +1,18 @@
-
 """Выдача VPN-подписки: Marzban (SS+VLESS) или Celerity (Hysteria2)."""
 from __future__ import annotations
 
+from datetime import datetime, time, timezone as dt_timezone
 from typing import Optional, Tuple
 from urllib.parse import quote, urlparse, urlunparse
 
 from django.conf import settings
+from django.utils import timezone
 
 from apps.admindashboardx.panel_health import exclude_panel_down_servers
 from bot.main.CelerityAPI import CelerityAPI
 from bot.main.MarzbanAPI import MarzbanAPI
-from bot.main.celerity_key_issue import _celerity_group_id, try_delete_celerity_user
-from bot.main.pasarguard_key_issue import try_delete_pasarguard_user
-from bot.models import Server, TelegramUser, VpnKey, VpnSubscription
+from bot.main.celerity_key_issue import _celerity_group_id
+from bot.models import Logging, Server, TelegramUser, VpnKey, VpnSubscription
 
 PROTOCOL_SS_VLESS = VpnSubscription.PROTOCOL_SS_VLESS
 PROTOCOL_HYSTERIA2 = VpnSubscription.PROTOCOL_HYSTERIA2
@@ -90,6 +90,28 @@ def build_celerity_subscription_url(token: str) -> str:
     return f"https://{celerity_subscription_host()}{prefix}/{tok}"
 
 
+def subscription_expire_datetime(user: TelegramUser) -> Optional[datetime]:
+    """Конец оплаченной даты: доступ действует до 23:59:59 UTC этого дня."""
+    exp = getattr(user, "subscription_expiration", None)
+    if not exp:
+        return None
+    return datetime.combine(exp, time(23, 59, 59), tzinfo=dt_timezone.utc)
+
+
+def marzban_expire_timestamp(user: TelegramUser) -> int:
+    expire_at = subscription_expire_datetime(user)
+    if expire_at is None:
+        return 0
+    return int(expire_at.timestamp())
+
+
+def celerity_expire_at(user: TelegramUser) -> Optional[str]:
+    expire_at = subscription_expire_datetime(user)
+    if expire_at is None:
+        return None
+    return expire_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _eligible_servers(**filters):
     return exclude_panel_down_servers(Server.objects.filter(is_active=True, **filters))
 
@@ -111,9 +133,9 @@ def _upsert_subscription(
 ) -> VpnSubscription:
     sub, _ = VpnSubscription.objects.update_or_create(
         user=user,
+        protocol_group=protocol_group,
         defaults={
             "panel": panel,
-            "protocol_group": protocol_group,
             "subscription_url": subscription_url,
         },
     )
@@ -121,15 +143,35 @@ def _upsert_subscription(
     return sub
 
 
-def _marzban_create_both_inbounds(user: TelegramUser) -> dict:
+def _log_panel_error(user: TelegramUser, message: str) -> None:
+    Logging.objects.create(
+        category="vpn",
+        log_level="WARNING",
+        message=message[:4000],
+        datetime=timezone.now(),
+        user=user,
+    )
+
+
+def _marzban_user_payload(user: TelegramUser) -> dict:
     uid = str(user.user_id)
+    expire = marzban_expire_timestamp(user)
     api = MarzbanAPI()
-    api.delete_user(username=uid)
-    create_ok, create_result = api.create_user(username=uid, protocol=None)
+    ok, payload = api.get_user(username=uid)
+    if ok and isinstance(payload, dict):
+        if payload.get("expire") != expire:
+            api.modify_user(uid, expire=expire)
+            get_ok, refreshed = api.get_user(username=uid)
+            if get_ok and isinstance(refreshed, dict):
+                return refreshed
+        return payload
+
+    create_ok, create_result = api.create_user(username=uid, protocol=None, expire=expire)
     if not create_ok:
         if isinstance(create_result, dict) and create_result.get("status_code") == 409:
             get_ok, get_result = api.get_user(username=uid)
             if get_ok and isinstance(get_result, dict):
+                api.modify_user(uid, expire=expire)
                 return get_result
         raise ValueError(f"Marzban create_user failed: {create_result}")
     get_ok, get_result = api.get_user(username=uid)
@@ -138,16 +180,50 @@ def _marzban_create_both_inbounds(user: TelegramUser) -> dict:
     return get_result
 
 
+def _celerity_user_payload(user: TelegramUser) -> dict:
+    uid = str(user.user_id)
+    expire_at = celerity_expire_at(user)
+    api = CelerityAPI()
+    ok, data = api.get_user(uid)
+    if ok and isinstance(data, dict) and data.get("subscriptionToken"):
+        if expire_at and data.get("expireAt") != expire_at:
+            api.update_user(uid, {"expireAt": expire_at})
+            get_ok, refreshed = api.get_user(uid)
+            if get_ok and isinstance(refreshed, dict):
+                return refreshed
+        return data
+
+    try:
+        gid = _celerity_group_id(api)
+    except RuntimeError as exc:
+        raise ValueError(str(exc)) from exc
+
+    body = {
+        "userId": uid,
+        "username": (user.username or uid).strip(),
+        "enabled": True,
+        "groups": [gid],
+    }
+    if expire_at:
+        body["expireAt"] = expire_at
+    ok_c, res_c = api.create_user(body)
+    ok_g, data_g = api.get_user(uid)
+    if (not ok_g or not isinstance(data_g, dict)) and ok_c and isinstance(res_c, dict):
+        data_g = res_c
+        ok_g = True
+    if not ok_g or not isinstance(data_g, dict):
+        raise ValueError(f"Celerity create_user failed: {res_c!r}")
+    return data_g
+
+
 def _issue_marzban_subscription(user: TelegramUser) -> Tuple[bool, str, Optional[str]]:
     if not _marzban_enabled():
         return False, "Ошибка создания подписки: Marzban сейчас недоступен.", None
     if not has_marzban_nodes():
         return False, "Ошибка создания подписки! Нет доступных серверов SS / VLESS.", None
 
-    try_delete_celerity_user(user.user_id)
-    try_delete_pasarguard_user(user.user_id)
     try:
-        payload = _marzban_create_both_inbounds(user)
+        payload = _marzban_user_payload(user)
     except ValueError as exc:
         return False, f"Ошибка создания подписки: {exc}", None
 
@@ -168,40 +244,10 @@ def _issue_celerity_subscription(user: TelegramUser) -> Tuple[bool, str, Optiona
     if not has_celerity_nodes():
         return False, "Ошибка создания подписки! Нет доступных серверов Hysteria2.", None
 
-    uid = str(user.user_id)
-    if _marzban_enabled():
-        try:
-            MarzbanAPI().delete_user(uid)
-        except Exception:
-            pass
-    try_delete_pasarguard_user(user.user_id)
-
-    api = CelerityAPI()
     try:
-        api.delete_user(uid)
-    except Exception:
-        pass
-
-    try:
-        gid = _celerity_group_id(api)
-    except RuntimeError as exc:
+        data_g = _celerity_user_payload(user)
+    except ValueError as exc:
         return False, f"Ошибка создания подписки Hysteria2: {exc}", None
-
-    body = {
-        "userId": uid,
-        "username": (user.username or uid).strip(),
-        "enabled": True,
-        "groups": [gid],
-    }
-    ok_c, res_c = api.create_user(body)
-    if not ok_c:
-        ok_existing, data_g = api.get_user(uid)
-        if not ok_existing or not isinstance(data_g, dict):
-            return False, f"Ошибка создания подписки Hysteria2: {res_c!r}", None
-    else:
-        ok_g, data_g = api.get_user(uid)
-        if not ok_g or not isinstance(data_g, dict):
-            return False, f"Ошибка создания подписки Hysteria2: {data_g!r}", None
 
     token = data_g.get("subscriptionToken")
     if not token:
@@ -225,7 +271,10 @@ def issue_vpn_subscription_for_user(
     protocol_group: str,
 ) -> Tuple[bool, str, Optional[str]]:
     """
-    Создаёт или заменяет VPN-подписку пользователя.
+    Создаёт VPN-подписку нужного типа или возвращает уже выданную ссылку.
+
+    Повторный запрос того же типа не удаляет и не пересоздаёт пользователя панели.
+    Выдача одного типа не трогает пользователя второй панели.
 
     Caller must hold ``acquire_vpn_key_create_lock(user.user_id)``.
 
@@ -244,6 +293,43 @@ def issue_vpn_subscription_for_user(
     if protocol_group == PROTOCOL_HYSTERIA2:
         return _issue_celerity_subscription(user)
     return False, "Ошибка создания подписки! Неизвестный тип.", None
+
+
+def sync_vpn_subscription_expire(user: TelegramUser) -> None:
+    """Обновляет срок уже созданных панельных пользователей. Ссылки не меняет."""
+    if not user or not user.subscription_status or not user.subscription_expiration:
+        return
+    if not VpnSubscription.objects.filter(user=user).exists():
+        return
+
+    uid = str(user.user_id)
+    expire = marzban_expire_timestamp(user)
+    expire_at = celerity_expire_at(user)
+    panels = set(
+        VpnSubscription.objects.filter(user=user).values_list("panel", flat=True)
+    )
+
+    if VpnSubscription.PANEL_MARZBAN in panels and _marzban_enabled():
+        try:
+            api = MarzbanAPI()
+            ok, payload = api.get_user(username=uid)
+            if ok and isinstance(payload, dict):
+                mod_ok, mod_result = api.modify_user(uid, expire=expire)
+                if not mod_ok:
+                    _log_panel_error(user, f"[SUB] [Marzban expire] {mod_result}")
+        except Exception as exc:
+            _log_panel_error(user, f"[SUB] [Marzban expire] {exc}")
+
+    if VpnSubscription.PANEL_CELERITY in panels:
+        try:
+            api = CelerityAPI()
+            ok, payload = api.get_user(uid)
+            if ok and isinstance(payload, dict) and expire_at:
+                mod_ok, mod_result = api.update_user(uid, {"expireAt": expire_at})
+                if not mod_ok:
+                    _log_panel_error(user, f"[SUB] [Celerity expire] {mod_result}")
+        except Exception as exc:
+            _log_panel_error(user, f"[SUB] [Celerity expire] {exc}")
 
 
 def logging_context_for_subscription(protocol_group: str) -> str:

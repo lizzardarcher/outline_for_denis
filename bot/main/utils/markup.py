@@ -12,7 +12,6 @@ from apps.payment.cryptocloud_common import is_cryptocloud_allowed_for_user
 from bot.main.server_protocol import countries_for_protocol
 from bot.main.vpn_access_mode import subscription_link_enabled
 
-
 btn_back = InlineKeyboardButton(text=f'🔙 Назад', callback_data=f'back')
 DOMAIN = settings.DOMAIN
 ALIAS_DOMAIN = settings.ALIAS_DOMAIN
@@ -276,7 +275,7 @@ def key_menu(country: str = "", protocol: str = ""):
     markup = InlineKeyboardMarkup()
     if subscription_link_enabled():
         protocol = protocol or "ss_vless"
-        btn1 = InlineKeyboardButton(text='🔃 Обновить подписку', callback_data=f'account:{protocol}:swap_confirm')
+        btn1 = InlineKeyboardButton(text='🔑 Получить подписку', callback_data=f'account:{protocol}:get_new_sub')
     else:
         btn1 = InlineKeyboardButton(text=f'🔃 Заменить ключ', callback_data=f'account:{protocol}:swap_confirm_{country}')
     btn2 = InlineKeyboardButton(text=f'❔ Помощь', callback_data=f'help')

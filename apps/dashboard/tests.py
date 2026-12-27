@@ -1,6 +1,5 @@
 from unittest.mock import patch
 
-
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.template.loader import render_to_string
@@ -95,8 +94,26 @@ class DashboardSubscriptionTests(DashboardCabinetMixin, TestCase):
         )
         html = self._cabinet_html()
         self.assertIn("https://2010cloud.com/sub/dash-token", html)
-        self.assertIn("Обновить подписку", html)
+        self.assertIn("Получить подписку", html)
         self.assertNotIn("ss://legacy-dash", html)
+
+    def test_both_subscriptions_shown_in_cabinet(self):
+        VpnSubscription.objects.create(
+            user=self.telegram_user,
+            panel=VpnSubscription.PANEL_MARZBAN,
+            protocol_group=VpnSubscription.PROTOCOL_SS_VLESS,
+            subscription_url="https://2010cloud.com/sub/dash-token",
+        )
+        VpnSubscription.objects.create(
+            user=self.telegram_user,
+            panel=VpnSubscription.PANEL_CELERITY,
+            protocol_group=VpnSubscription.PROTOCOL_HYSTERIA2,
+            subscription_url="https://0810cloud.com/api/files/hy-token",
+        )
+        html = self._cabinet_html()
+        self.assertIn("https://2010cloud.com/sub/dash-token", html)
+        self.assertIn("https://0810cloud.com/api/files/hy-token", html)
+        self.assertIn("Получить подписку", html)
 
     def test_unpaid_user_cannot_issue_subscription(self):
         self.telegram_user.subscription_status = False

@@ -1,12 +1,17 @@
+from datetime import date
 from unittest.mock import patch
+
 
 from django.test import TestCase, override_settings
 
 from bot.main.vpn_subscription_issue import (
     build_celerity_subscription_url,
     build_marzban_subscription_url,
+    celerity_expire_at,
     issue_vpn_subscription_for_user,
+    marzban_expire_timestamp,
     rewrite_subscription_host,
+    sync_vpn_subscription_expire,
 )
 from bot.models import Country, Server, TelegramUser, VpnKey, VpnSubscription
 
@@ -39,6 +44,7 @@ class VpnSubscriptionIssueTests(TestCase):
             username="subuser",
             first_name="Sub",
             subscription_status=True,
+            subscription_expiration=date(2026, 12, 31),
         )
         VpnKey.objects.create(
             user=self.user,
@@ -79,16 +85,15 @@ class VpnSubscriptionIssueTests(TestCase):
         self.assertIsNone(url)
         self.assertIn("оплаты", message.lower())
 
-    @patch("bot.main.vpn_subscription_issue.try_delete_pasarguard_user")
-    @patch("bot.main.vpn_subscription_issue.try_delete_celerity_user")
     @patch("bot.main.vpn_subscription_issue.MarzbanAPI")
-    def test_marzban_issue_rewrites_url_and_clears_legacy_key(self, marzban_cls, delete_celerity, _pg):
+    def test_marzban_issue_rewrites_url_and_clears_legacy_key(self, marzban_cls):
         api = marzban_cls.return_value
+        expire = marzban_expire_timestamp(self.user)
+        api.get_user.side_effect = [
+            (False, {"status_code": 404}),
+            (True, {"subscription_url": "https://mvless.ru/sub/marz-token", "expire": expire}),
+        ]
         api.create_user.return_value = (True, {"username": "101"})
-        api.get_user.return_value = (
-            True,
-            {"subscription_url": "https://mvless.ru/sub/marz-token"},
-        )
 
         ok, _message, url = issue_vpn_subscription_for_user(self.user, "ss_vless")
 
@@ -96,59 +101,128 @@ class VpnSubscriptionIssueTests(TestCase):
         self.assertEqual(url, "https://2010cloud.com/sub/marz-token")
         api.create_user.assert_called_once()
         self.assertIsNone(api.create_user.call_args.kwargs.get("protocol"))
-        delete_celerity.assert_called_once_with(self.user.user_id)
+        self.assertEqual(api.create_user.call_args.kwargs.get("expire"), expire)
+        api.delete_user.assert_not_called()
         sub = VpnSubscription.objects.get(user=self.user)
         self.assertEqual(sub.panel, VpnSubscription.PANEL_MARZBAN)
         self.assertEqual(sub.protocol_group, VpnSubscription.PROTOCOL_SS_VLESS)
         self.assertEqual(sub.subscription_url, url)
         self.assertFalse(VpnKey.objects.filter(user=self.user).exists())
 
-    @patch("bot.main.vpn_subscription_issue.try_delete_pasarguard_user")
     @patch("bot.main.vpn_subscription_issue._celerity_group_id", return_value="group-1")
     @patch("bot.main.vpn_subscription_issue.CelerityAPI")
     @patch("bot.main.vpn_subscription_issue.MarzbanAPI")
-    def test_celerity_issue_uses_stub_and_deletes_marzban(self, marzban_cls, celerity_cls, _gid, _pg):
+    def test_celerity_issue_uses_stub_and_keeps_marzban(self, marzban_cls, celerity_cls, _gid):
         marzban = marzban_cls.return_value
         celerity = celerity_cls.return_value
+        expire_at = celerity_expire_at(self.user)
         celerity.create_user.return_value = (True, {"userId": "101"})
-        celerity.get_user.return_value = (True, {"subscriptionToken": "cel-token"})
+        celerity.get_user.side_effect = [
+            (False, "not found"),
+            (True, {"subscriptionToken": "cel-token", "expireAt": expire_at}),
+        ]
 
         ok, _message, url = issue_vpn_subscription_for_user(self.user, "hysteria2")
 
         self.assertTrue(ok)
         self.assertEqual(url, "https://0810cloud.com/api/files/cel-token")
-        marzban.delete_user.assert_called()
+        marzban.delete_user.assert_not_called()
+        self.assertEqual(celerity.create_user.call_args.args[0].get("expireAt"), expire_at)
         sub = VpnSubscription.objects.get(user=self.user)
         self.assertEqual(sub.panel, VpnSubscription.PANEL_CELERITY)
         self.assertEqual(sub.protocol_group, VpnSubscription.PROTOCOL_HYSTERIA2)
         self.assertEqual(VpnSubscription.objects.filter(user=self.user).count(), 1)
 
-    @patch("bot.main.vpn_subscription_issue.try_delete_pasarguard_user")
     @patch("bot.main.vpn_subscription_issue._celerity_group_id", return_value="group-1")
     @patch("bot.main.vpn_subscription_issue.CelerityAPI")
     @patch("bot.main.vpn_subscription_issue.MarzbanAPI")
-    @patch("bot.main.vpn_subscription_issue.try_delete_celerity_user")
-    def test_switch_keeps_single_subscription(
-        self, _del_cel, marzban_cls, celerity_cls, _gid, _pg
-    ):
+    def test_second_type_keeps_both_subscriptions(self, marzban_cls, celerity_cls, _gid):
+        expire = marzban_expire_timestamp(self.user)
+        expire_at = celerity_expire_at(self.user)
         marzban = marzban_cls.return_value
+        marzban.get_user.side_effect = [
+            (False, {"status_code": 404}),
+            (True, {"subscription_url": "https://mvless.ru/sub/one", "expire": expire}),
+        ]
         marzban.create_user.return_value = (True, {})
-        marzban.get_user.return_value = (
-            True,
-            {"subscription_url": "https://mvless.ru/sub/one"},
-        )
         issue_vpn_subscription_for_user(self.user, "ss_vless")
 
         celerity = celerity_cls.return_value
         celerity.create_user.return_value = (True, {})
-        celerity.get_user.return_value = (True, {"subscriptionToken": "two"})
+        celerity.get_user.side_effect = [
+            (False, "not found"),
+            (True, {"subscriptionToken": "two", "expireAt": expire_at}),
+        ]
         ok, _message, url = issue_vpn_subscription_for_user(self.user, "hysteria2")
 
         self.assertTrue(ok)
-        self.assertEqual(VpnSubscription.objects.filter(user=self.user).count(), 1)
-        sub = VpnSubscription.objects.get(user=self.user)
-        self.assertEqual(sub.protocol_group, VpnSubscription.PROTOCOL_HYSTERIA2)
+        self.assertEqual(VpnSubscription.objects.filter(user=self.user).count(), 2)
+        self.assertTrue(
+            VpnSubscription.objects.filter(
+                user=self.user, protocol_group=VpnSubscription.PROTOCOL_SS_VLESS
+            ).exists()
+        )
+        sub = VpnSubscription.objects.get(
+            user=self.user, protocol_group=VpnSubscription.PROTOCOL_HYSTERIA2
+        )
         self.assertEqual(sub.subscription_url, url)
+        marzban.delete_user.assert_not_called()
+        celerity.delete_user.assert_not_called()
+
+    @patch("bot.main.vpn_subscription_issue.MarzbanAPI")
+    def test_reissue_same_type_reuses_panel_user(self, marzban_cls):
+        api = marzban_cls.return_value
+        expire = marzban_expire_timestamp(self.user)
+        payload = {"subscription_url": "https://mvless.ru/sub/same", "expire": expire}
+        api.get_user.side_effect = [
+            (False, {"status_code": 404}),
+            (True, payload),
+            (True, payload),
+        ]
+        api.create_user.return_value = (True, {})
+
+        first_ok, _message, first_url = issue_vpn_subscription_for_user(self.user, "ss_vless")
+        second_ok, _message, second_url = issue_vpn_subscription_for_user(self.user, "ss_vless")
+
+        self.assertTrue(first_ok)
+        self.assertTrue(second_ok)
+        self.assertEqual(first_url, second_url)
+        api.create_user.assert_called_once()
+        api.delete_user.assert_not_called()
+        self.assertEqual(VpnSubscription.objects.filter(user=self.user).count(), 1)
+
+    @patch("bot.main.vpn_subscription_issue.CelerityAPI")
+    @patch("bot.main.vpn_subscription_issue.MarzbanAPI")
+    def test_payment_extend_updates_panel_expire(self, marzban_cls, celerity_cls):
+        VpnSubscription.objects.create(
+            user=self.user,
+            panel=VpnSubscription.PANEL_MARZBAN,
+            protocol_group=VpnSubscription.PROTOCOL_SS_VLESS,
+            subscription_url="https://2010cloud.com/sub/keep",
+        )
+        marzban = marzban_cls.return_value
+        marzban.get_user.return_value = (True, {"username": "101"})
+        marzban.modify_user.return_value = (True, {})
+
+        self.user.subscription_expiration = date(2027, 1, 31)
+        self.user.save()
+
+        marzban.modify_user.assert_called()
+        self.assertEqual(
+            marzban.modify_user.call_args.kwargs.get("expire")
+            or marzban.modify_user.call_args.args[1],
+            marzban_expire_timestamp(self.user),
+        )
+        marzban.create_user.assert_not_called()
+        marzban.delete_user.assert_not_called()
+        celerity_cls.return_value.update_user.assert_not_called()
+        self.assertEqual(
+            VpnSubscription.objects.get(user=self.user).subscription_url,
+            "https://2010cloud.com/sub/keep",
+        )
+
+        sync_vpn_subscription_expire(self.user)
+        self.assertGreaterEqual(marzban.modify_user.call_count, 1)
 
 
 class VpnKeyIssueDeletesSubscriptionTests(TestCase):

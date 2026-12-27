@@ -1,4 +1,5 @@
 {% load static %}
+
 <section class="layout_padding" id="faq">
     <div class="container">
         <div class="heading_container heading_center mb-4">
@@ -18,7 +19,7 @@
                 <div id="faqOne" class="collapse show" aria-labelledby="faqHeadingOne" data-parent="#faqAccordion">
                     <div class="card-body">
                         {% if subscription_link_enabled %}
-                            Нет, одну ссылку подписки можно использовать на нескольких устройствах. После обновления подписки старая ссылка перестаёт действовать.
+                            Нет, одну ссылку подписки можно использовать на нескольких устройствах. Повторный запрос того же типа возвращает ту же ссылку.
                         {% else %}
                             Нет, наши ключи можно подключать на неограниченное количество устройств. Но при замене ключа, старые перестают действовать.
                         {% endif %}
@@ -55,7 +56,7 @@
                 <div id="faqThree" class="collapse" aria-labelledby="faqHeadingThree" data-parent="#faqAccordion">
                     <div class="card-body">
                         {% if subscription_link_enabled %}
-                            Нет. Одновременно активна только одна подписка. После получения новой подписки предыдущая ссылка удаляется и перестаёт действовать.
+                            Да. SS/VLESS и Hysteria2 можно получить одновременно. Уже выданная ссылка продолжит работать.
                         {% else %}
                             Нет. После генерации нового ключа все ранее сгенерированные ключи удаляются и перестают действовать.
                         {% endif %}

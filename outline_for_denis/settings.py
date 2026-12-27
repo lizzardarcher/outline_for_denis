@@ -7,7 +7,7 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = os.getenv('DJANGO_SECRET_KEY')
-ALIAS_DOMAIN = 'https://dom-vpn.su'
+ALIAS_DOMAIN = 'https://dom-vpn.site'
 PROXY_DOMAIN = 'https://tm3949.craftum.io'
 
 

@@ -335,10 +335,10 @@ class VpnSubscription(models.Model):
         (PROTOCOL_HYSTERIA2, "Hysteria2"),
     )
 
-    user = models.OneToOneField(
+    user = models.ForeignKey(
         TelegramUser,
         on_delete=models.CASCADE,
-        related_name="vpn_subscription",
+        related_name="vpn_subscriptions",
         verbose_name="Пользователь",
     )
     panel = models.CharField(max_length=16, choices=PANEL_CHOICES, verbose_name="Панель")
@@ -357,6 +357,12 @@ class VpnSubscription(models.Model):
     class Meta:
         verbose_name = "VPN подписка"
         verbose_name_plural = "VPN подписки"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "protocol_group"],
+                name="uniq_vpnsubscription_user_protocol",
+            ),
+        ]
 
 
 class Server(models.Model):
@@ -596,6 +602,7 @@ class WithdrawalRequest(models.Model):
                                        timestamp=datetime.now(), currency=self.currency, amount=self.amount,
                                        side='Вывод средств')
             super(WithdrawalRequest, self).save(*args, **kwargs)
+
 
     class Meta:
         verbose_name = 'Запрос на вывод средств'

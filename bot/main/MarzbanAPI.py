@@ -1,6 +1,7 @@
 import requests
 import json
 
+
 from django.conf import settings
 
 from bot.models import TelegramBot
@@ -166,6 +167,18 @@ class MarzbanAPI:
         }
 
         success, result = self._make_request("POST", "/user", data=data)
+        return success, result
+
+    def modify_user(self, username, expire=None, status=None):
+        """
+        Обновляет пользователя Marzban. expire — Unix timestamp, 0 = без срока.
+        """
+        data = {}
+        if expire is not None:
+            data["expire"] = expire
+        if status is not None:
+            data["status"] = status
+        success, result = self._make_request("PUT", f"/user/{username}", data=data)
         return success, result
 
     def get_user(self, username):

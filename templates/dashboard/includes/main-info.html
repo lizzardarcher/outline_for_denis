@@ -93,7 +93,7 @@
     <div class="card dv-card">
         <div class="dv-card-header">
             <i class="fa fa-link" aria-hidden="true"></i>
-            {% if vpn_subscription and vpn_subscription.subscription_url %}
+            {% if vpn_subscriptions %}
                 Текущая подписка
             {% elif vpn_key and vpn_key.access_url %}
                 Текущий ключ
@@ -104,27 +104,27 @@
             {% endif %}
         </div>
         <div class="dv-card-body">
-            {% if vpn_subscription and vpn_subscription.subscription_url %}
-                <div class="d-flex flex-wrap align-items-center mb-2">
-                    <span class="badge badge-primary dv-badge-proto text-black mr-2">{{ vpn_subscription_label }}</span>
+            {% if vpn_subscriptions %}
+                {% for sub in vpn_subscriptions %}
+                <div class="d-flex flex-wrap align-items-center mb-2 {% if not forloop.first %}mt-3{% endif %}">
+                    <span class="badge badge-primary dv-badge-proto text-black mr-2">{{ sub.protocol_label }}</span>
                 </div>
-                <div id="vpnkey"
-                     class="dv-key-box d-none d-lg-block"
+                <div class="dv-key-box d-none d-lg-block"
                      role="button"
                      tabindex="0"
-                     onclick="copyToClipboardKey('{{ vpn_subscription.subscription_url|escapejs }}')"
-                     onkeypress="if(event.key==='Enter')copyToClipboardKey('{{ vpn_subscription.subscription_url|escapejs }}')">
+                     onclick="copyToClipboardKey('{{ sub.subscription_url|escapejs }}')"
+                     onkeypress="if(event.key==='Enter')copyToClipboardKey('{{ sub.subscription_url|escapejs }}')">
                     <div class="dv-key-meta">Нажмите, чтобы скопировать ссылку подписки</div>
-                    <div class="dv-key-preview">{{ vpn_subscription.subscription_url|truncatechars:68 }}</div>
+                    <div class="dv-key-preview">{{ sub.subscription_url|truncatechars:68 }}</div>
                 </div>
-                <div id="vpnkey-sm"
-                     class="dv-key-box d-lg-none text-center"
+                <div class="dv-key-box d-lg-none text-center"
                      role="button"
                      tabindex="0"
-                     onclick="copyToClipboardKeySM('{{ vpn_subscription.subscription_url|escapejs }}')">
+                     onclick="copyToClipboardKeySM('{{ sub.subscription_url|escapejs }}')">
                     <div class="dv-key-meta mb-1">Копировать подписку</div>
                     <span class="small text-success font-weight-bold">Нажми сюда</span>
                 </div>
+                {% endfor %}
                 <p class="small text-muted mt-3 mb-0">
                     Импортируйте ссылку в Happ, Hiddify или v2rayNG и выберите сервер уже в приложении.
                     Российские сервисы через VPN не открываются.
@@ -181,7 +181,6 @@
         </div>
     </div>
 
-
     {# ——— Выдача подписки ——— #}
     <div class="card dv-card">
         <div class="dv-card-header">
@@ -189,10 +188,10 @@
         </div>
         <div class="dv-card-body dv-section-actions">
             {% if subscription_link_enabled %}
-                {% if vpn_subscription and vpn_subscription.subscription_url %}
+                {% if vpn_subscriptions %}
                     <p class="text-muted small mb-3">
-                        Сейчас выдана подписка:
-                        <strong>{{ vpn_subscription_label }}</strong>
+                        Можно получить SS/VLESS и Hysteria2. Уже выданная ссылка продолжит работать.
+                        Страну выбирать не нужно.
                     </p>
                 {% elif vpn_key and vpn_key.access_url %}
                     <p class="text-muted small mb-3">
@@ -205,7 +204,7 @@
                     </p>
                 {% endif %}
             {% else %}
-                {% if vpn_subscription and vpn_subscription.subscription_url %}
+                {% if vpn_subscriptions %}
                     <p class="text-muted small mb-3">
                         Сейчас активна ссылка подписки. Она продолжит работать, пока вы не создадите новый ключ.
                     </p>
@@ -225,15 +224,9 @@
             {% endif %}
             {% if request.user.profile.telegram_user.subscription_status %}
                 {% if subscription_link_enabled %}
-                    {% if vpn_subscription and vpn_subscription.subscription_url %}
-                        <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#change_key">
-                            <i class="fa fa-refresh"></i> Обновить подписку
-                        </button>
-                    {% else %}
-                        <button type="button" class="btn btn-info" data-toggle="modal" data-target="#change_key">
-                            <i class="fa fa-plus"></i> Получить подписку
-                        </button>
-                    {% endif %}
+                    <button type="button" class="btn btn-info" data-toggle="modal" data-target="#change_key">
+                        <i class="fa fa-plus"></i> Получить подписку
+                    </button>
                 {% elif vpn_key and vpn_key.access_url %}
                     <button type="button" class="btn btn-warning" data-toggle="modal" data-target="#change_key">
                         <i class="fa fa-refresh"></i> Сменить ключ
@@ -590,19 +583,11 @@
 })();
 </script>
 
-{% if vpn_subscription and vpn_subscription.subscription_url %}
+{% if vpn_subscriptions %}
 <script>
     function copyToClipboardKey(text) {
         navigator.clipboard.writeText(text)
-            .then(() => {
-                var el = document.getElementById('vpnkey');
-                if (el) {
-                    el.querySelector('.dv-key-preview').textContent = 'Скопировано в буфер обмена!';
-                    setTimeout(() => {
-                        el.querySelector('.dv-key-preview').textContent = "{{ vpn_subscription.subscription_url|truncatechars:68|escapejs }}";
-                    }, 2000);
-                }
-            })
+            .then(() => {})
             .catch(function (err) {
                 console.error('Ошибка при копировании: ', err);
                 alert("Не удалось скопировать текст.");
@@ -611,17 +596,7 @@
 
     function copyToClipboardKeySM(text) {
         navigator.clipboard.writeText(text)
-            .then(() => {
-                var el = document.getElementById('vpnkey-sm');
-                if (el) {
-                    var hint = el.querySelector('.small.text-success');
-                    if (hint) {
-                        var prev = hint.textContent;
-                        hint.textContent = 'Скопировано!';
-                        setTimeout(function () { hint.textContent = prev; }, 2000);
-                    }
-                }
-            })
+            .then(() => {})
             .catch(function (err) {
                 console.error('Ошибка при копировании: ', err);
                 alert("Не удалось скопировать текст.");

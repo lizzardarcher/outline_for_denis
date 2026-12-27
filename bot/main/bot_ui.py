@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 import asyncio
 from dataclasses import dataclass
 from typing import Any, Optional, Sequence, Tuple
@@ -141,11 +140,20 @@ class SubscriptionScreen:
     reply_markup: Any
 
 
+def _user_subscriptions(user: TelegramUser):
+    return list(
+        VpnSubscription.objects.filter(user=user)
+        .exclude(subscription_url="")
+        .order_by("protocol_group")
+    )
+
+
 def resolve_subscription_screen(user: TelegramUser, protocol_group: str) -> SubscriptionScreen:
     protocol_group = (protocol_group or "").strip().lower()
     label = protocol_group_label(protocol_group)
-    sub = VpnSubscription.objects.filter(user=user).first()
-    if sub and sub.subscription_url and sub.protocol_group == protocol_group:
+    subs = _user_subscriptions(user)
+    sub = next((item for item in subs if item.protocol_group == protocol_group), None)
+    if sub and sub.subscription_url:
         return SubscriptionScreen(
             text=(
                 f"Подписка {label} активна.\n"
@@ -155,14 +163,14 @@ def resolve_subscription_screen(user: TelegramUser, protocol_group: str) -> Subs
             reply_markup=markup.key_menu(protocol=protocol_group),
         )
 
-    if sub and sub.subscription_url:
-        current = protocol_group_label(sub.protocol_group)
+    if subs:
+        current = ", ".join(protocol_group_label(item.protocol_group) for item in subs)
         return SubscriptionScreen(
             text=(
                 f"Сейчас активна подписка {current}.\n"
-                f"Чтобы получить {label}, подтвердите обновление. Старая ссылка перестанет работать."
+                f"Можно получить {label}. Уже выданная ссылка продолжит работать."
             ),
-            reply_markup=markup.swap_key_confirm(protocol=protocol_group),
+            reply_markup=markup.get_new_key(protocol=protocol_group),
         )
 
     vpn_key = VpnKey.objects.filter(user=user).first()
@@ -184,13 +192,14 @@ def resolve_subscription_screen(user: TelegramUser, protocol_group: str) -> Subs
 
 
 def active_key_summary(user: TelegramUser) -> str:
-    sub = VpnSubscription.objects.filter(user=user).first()
-    if sub and sub.subscription_url:
+    subs = _user_subscriptions(user)
+    if subs:
         notice = ""
         if not subscription_link_enabled():
             notice = f"{msg.legacy_subscription_notice}\n"
+        labels = ", ".join(protocol_group_label(item.protocol_group) for item in subs)
         return (
-            f"<i>Активная подписка: {protocol_group_label(sub.protocol_group)}</i>\n"
+            f"<i>Активная подписка: {labels}</i>\n"
             f"{notice}\n"
         )
     vpn_key = (
@@ -238,12 +247,16 @@ def resolve_country_key_screen(
         .first()
     )
 
-    sub = VpnSubscription.objects.filter(user=user).first()
-    if (not key or not key.access_url) and sub and sub.subscription_url:
+    subs = _user_subscriptions(user)
+    if (not key or not key.access_url) and subs:
+        links = "\n".join(
+            f"{protocol_group_label(item.protocol_group)}:\n<code>{item.subscription_url}</code>"
+            for item in subs
+        )
         return CountryKeyScreen(
             text=(
                 f"{msg.legacy_subscription_notice}\n\n"
-                f"{msg.key_avail}\n<code>{sub.subscription_url}</code>\n\n"
+                f"{links}\n\n"
                 f"Нажмите «Получить ключ», чтобы перейти на ключ для {selected_display}."
             ),
             reply_markup=markup.get_new_key(country_name, protocol),
