@@ -229,9 +229,10 @@ def apply_access_mode():
     if subscription_link_enabled():
         return
 
+
     start_message = start_message.replace(
         "Для использования скачайте Happ, Hiddify или v2rayNG и импортируйте ссылку подписки.",
-        "И так, для использования скачайте и установите приложение Outline или Vless",
+        "Для использования скачайте Happ, Hiddify или v2rayNG и вставьте ключ в приложение.",
     )
     help_message = '''
 <b>Информация:</b>

@@ -135,8 +135,32 @@ class CabinetGuidesEmbedTests(TestCase):
         self.assertNotIn("home/instruction.html", html)
 
 
-@override_settings(SUBSCRIPTION_LINK=True)
+
 class BotGuideLinksTests(TestCase):
+    def _download_urls(self, markup):
+        return [
+            button.url
+            for row in markup.download_app().keyboard
+            for button in row
+            if getattr(button, "url", None)
+        ]
+
+    def _assert_current_download_buttons(self, markup):
+        download_urls = self._download_urls(markup)
+        self.assertTrue(any(url.endswith("/app_links/") for url in download_urls))
+        self.assertIn(markup.HAPP_IOS_URL, download_urls)
+        self.assertIn(markup.HAPP_ANDROID_APK_URL, download_urls)
+        self.assertIn(markup.HIDDIFY_ANDROID_PLAY_URL, download_urls)
+        self.assertIn(markup.V2RAYNG_ANDROID_URL, download_urls)
+        self.assertIn(markup.V2RAYTUN_ANDROID_APK_URL, download_urls)
+        self.assertIn(markup.HAPP_WINDOWS_URL, download_urls)
+        self.assertIn(markup.HIDDIFY_WINDOWS_URL, download_urls)
+        self.assertIn(markup.HIDDIFY_LINUX_URL, download_urls)
+        self.assertFalse(any("outline" in url.lower() for url in download_urls))
+        self.assertFalse(any("InvisibleMan" in url for url in download_urls))
+        self.assertFalse(any("snapcraft.io/v4freedom" in url for url in download_urls))
+
+    @override_settings(SUBSCRIPTION_LINK=True)
     def test_help_and_download_point_to_new_pages(self):
         sys.path.insert(0, str(BOT_UTILS_DIR))
         import markup
@@ -147,17 +171,15 @@ class BotGuideLinksTests(TestCase):
             for button in row
             if getattr(button, "url", None)
         ]
-        download_urls = [
-            button.url
-            for row in markup.download_app().keyboard
-            for button in row
-            if getattr(button, "url", None)
-        ]
 
         self.assertTrue(any(url.endswith("/instruction/") for url in help_urls))
         self.assertTrue(any(url.endswith("/app_links/") for url in help_urls))
         self.assertFalse(any("/outline_links/" in url for url in help_urls))
-        self.assertTrue(any(url.endswith("/app_links/") for url in download_urls))
-        self.assertIn(markup.HAPP_IOS_URL, download_urls)
-        self.assertIn(markup.V2RAYNG_ANDROID_URL, download_urls)
-        self.assertIn(markup.V2RAYTUN_ANDROID_APK_URL, download_urls)
+        self._assert_current_download_buttons(markup)
+
+    @override_settings(SUBSCRIPTION_LINK=False)
+    def test_key_mode_download_buttons_match_current_apps(self):
+        sys.path.insert(0, str(BOT_UTILS_DIR))
+        import markup
+
+        self._assert_current_download_buttons(markup)
