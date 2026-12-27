@@ -62,7 +62,8 @@ class NoIndexEmbeddableView(TemplateView):
 
 @method_decorator(xframe_options_sameorigin, name='dispatch')
 class InstructionView(NoIndexEmbeddableView):
-    template_name = 'home/instruction.html'
+    template_name = 'home/sections/sub-connect-guide.html'
+
 
 @method_decorator(xframe_options_sameorigin, name='dispatch')
 class RuSitesView(NoIndexEmbeddableView):

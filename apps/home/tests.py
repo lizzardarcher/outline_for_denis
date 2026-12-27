@@ -57,6 +57,7 @@ class HiddenGuidesPagesTests(TestCase):
             html = self._render(template, context)
             self._assert_no_hidden_links(html)
 
+
     def test_instruction_and_apps_are_public_without_login(self):
         instruction_request = self._request("/instruction/")
         ru_sites_request = self._request("/ru-sites/")
@@ -74,8 +75,8 @@ class HiddenGuidesPagesTests(TestCase):
         instruction_html = instruction.content.decode("utf-8")
         ru_sites_html = ru_sites.content.decode("utf-8")
         apps_html = apps.content.decode("utf-8")
-        self.assertIn("Инструкция по подключению", instruction_html)
-        self.assertIn("Добавьте", instruction_html)
+        self.assertIn("Инструкция по подключению подписки", instruction_html)
+        self.assertIn("добавьте в него подписку", instruction_html)
         self.assertNotIn("Не открываются российские сайты через VPN?", instruction_html)
         self.assertIn("Не открываются российские сайты через VPN?", ru_sites_html)
         self.assertIn("noindex, nofollow", instruction_html)
@@ -137,14 +138,13 @@ class CabinetGuidesEmbedTests(TestCase):
         view.request = request
         view.kwargs = {}
         html = render_to_string("dashboard/index.html", view.get_context_data(), request=request)
-        self.assertIn("Инструкция по подключению", html)
-        self.assertIn("Добавьте", html)
+        self.assertIn('data-src="/instruction/"', html)
         self.assertIn('data-src="/ru-sites/"', html)
         self.assertIn('data-src="/app_links/"', html)
         self.assertIn('id="tab-instruction"', html)
         self.assertIn('id="tab-ru-sites"', html)
         self.assertIn('id="tab-app-links"', html)
-        self.assertNotIn('data-src="/instruction/"', html)
+        self.assertIn('title="Инструкция по подключению подписки"', html)
         instruction_pos = html.find('id="tab-instruction"')
         ru_sites_pos = html.find('id="tab-ru-sites"')
         faq_pos = html.find('id="tab-faq"')

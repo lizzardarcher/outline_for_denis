@@ -283,7 +283,11 @@
                         {% include 'dashboard/includes/bot-info.html' %}
                     </div>
                     <div id="instruction" class="content-section dv-panel-section" tabindex="-1">
-                        {% include 'dashboard/includes/connect-instruction.html' with instruction_in_cabinet=True %}
+
+                        <iframe class="dv-embed-frame"
+                                data-src="{% url 'instruction' %}"
+                                title="Инструкция по подключению подписки"
+                                loading="lazy"></iframe>
                     </div>
                     <div id="ru-sites" class="content-section dv-panel-section" tabindex="-1">
                         <iframe class="dv-embed-frame"
@@ -445,7 +449,7 @@
                             }
                         });
                     }, {rootMargin: '200px 0px'});
-                    ['app-links', 'ru-sites'].forEach(function (sectionId) {
+                    ['app-links', 'instruction', 'ru-sites'].forEach(function (sectionId) {
                         var section = document.getElementById(sectionId);
                         if (section) {
                             embedObserver.observe(section);
@@ -563,6 +567,7 @@
         }
 
         .dashboard-lk-main > .content-section#app-links,
+        .dashboard-lk-main > .content-section#instruction,
         .dashboard-lk-main > .content-section#ru-sites {
             padding: 0;
             overflow: hidden;
