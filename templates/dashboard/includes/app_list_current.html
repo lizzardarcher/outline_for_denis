@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Приложения для подключения — DomVPS</title>
+<style>
+
+.dv-demo-body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 0,#e7eeff 0,transparent 32%),radial-gradient(circle at 95% 12%,#eef0ff 0,transparent 28%),#f3f5fa}
+
+.dv-apps{--dv-ink:#1c2434;--dv-muted:#596579;--dv-border:#e5eaf3;--dv-radius:18px;box-sizing:border-box;max-width:1360px;margin:0 auto;padding:44px 24px 54px;color:var(--dv-ink);font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.dv-apps *,.dv-apps *::before,.dv-apps *::after{box-sizing:border-box}
+.dv-apps__head{max-width:880px;margin:0 auto;text-align:center}
+.dv-apps__kicker{margin:0 0 8px;color:#2563c9;font-size:12px;font-weight:700;line-height:1.4;letter-spacing:.12em;text-transform:uppercase}
+.dv-apps__title{margin:0;color:#1b2233;font-size:32px;font-weight:700;line-height:1.2;letter-spacing:-.02em}
+.dv-apps__lead{max-width:780px;margin:14px auto 0;color:#5a6578;font-size:15.5px;line-height:1.6}
+.dv-apps__notice{display:flex;align-items:flex-start;gap:11px;max-width:850px;margin:22px auto 0;padding:13px 16px;text-align:left;color:#42516d;font-size:14px;line-height:1.55;background:#edf4ff;border:1px solid #d2e1fb;border-radius:14px}
+.dv-apps__notice strong{color:#233a65;font-weight:700}
+.dv-apps__notice-icon{flex:0 0 21px;width:21px;height:21px;margin-top:1px;border-radius:50%;background:#2563c9;color:#fff;font-size:13px;font-weight:700;line-height:21px;text-align:center}
+.dv-apps__hint{margin:15px 0 0;color:#7a8598;font-size:13px;line-height:1.45;text-align:center}
+.dv-apps__grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch;margin-top:26px}
+
+.dv-symbols{position:absolute!important;width:0!important;height:0!important;overflow:hidden!important}
+
+.dv-card{--dv-accent:#1769e0;--dv-accent-strong:#0e56c1;--dv-tint:#eef5ff;--dv-line:#9bc1f1;--dv-soft:#e6f0ff;--dv-head:linear-gradient(135deg,#1469e8,#6356ea);display:flex;flex-direction:column;min-width:0;overflow:hidden;background:#fff;border:1px solid rgba(224,230,241,.9);border-radius:var(--dv-radius);box-shadow:0 9px 28px rgba(29,43,78,.08),0 1px 3px rgba(29,43,78,.04)}
+.dv-card--green{--dv-accent:#12805c;--dv-accent-strong:#0a6d4d;--dv-tint:#edf9f4;--dv-line:#8bcdb5;--dv-soft:#e1f5ec;--dv-head:linear-gradient(135deg,#087b59,#16a174)}
+.dv-card--dark{--dv-accent:#202832;--dv-accent-strong:#151c25;--dv-tint:#f1f4f7;--dv-line:#b8c2cf;--dv-soft:#e8edf2;--dv-head:linear-gradient(135deg,#171d24,#343d48)}
+.dv-card--blue{--dv-accent:#1769e0;--dv-accent-strong:#0e56c1;--dv-tint:#eef5ff;--dv-line:#93bdf3;--dv-soft:#e5efff;--dv-head:linear-gradient(135deg,#1469e8,#6356ea)}
+.dv-card__head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;min-height:78px;padding:18px 22px;color:#fff;background:var(--dv-head)}
+.dv-card__head h3{margin:0;color:#fff;font-size:21px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+.dv-card__badge{display:inline-block;flex:0 0 auto;padding:4px 10px;color:#fff;font-size:11px;font-weight:600;line-height:1.45;letter-spacing:.015em;white-space:nowrap;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);border-radius:8px}
+.dv-card__body{display:flex;flex-direction:column;flex:1;padding:18px 18px 20px}
+.dv-card__desc{min-height:111px;margin:0 0 16px;color:#606b7e;font-size:14px;line-height:1.58}
+.dv-card__rows{display:flex;flex-direction:column;gap:8px}
+
+.dv-pick{display:block;margin:0}
+.dv-pick>summary{display:flex;align-items:center;gap:11px;min-height:52px;padding:10px 13px;color:var(--dv-accent-strong);font-size:15px;font-weight:600;line-height:1.25;list-style:none;cursor:pointer;background:#fff;border:1.5px solid var(--dv-line);border-radius:11px;transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease;-webkit-user-select:none;user-select:none}
+.dv-pick>summary::-webkit-details-marker{display:none}
+.dv-pick>summary:hover{background:var(--dv-tint);border-color:var(--dv-accent)}
+.dv-pick>summary:focus-visible{outline:3px solid var(--dv-accent);outline-offset:2px}
+.dv-pick[open]>summary{background:var(--dv-tint);border-color:var(--dv-accent);border-radius:11px 11px 9px 9px;box-shadow:inset 0 0 0 1px var(--dv-accent)}
+.dv-platform-icon{flex:0 0 22px;width:22px;height:22px;display:block;color:var(--dv-accent-strong)}
+.dv-platform-icon use{pointer-events:none}
+.dv-pick__label{flex:1;min-width:0}
+.dv-pick__count{flex:0 0 auto;color:var(--dv-accent-strong);font-size:11.5px;font-weight:500;line-height:1.2;white-space:nowrap;opacity:.64}
+.dv-pick__chevron{flex:0 0 auto;width:8px;height:8px;margin-right:2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .16s ease}
+.dv-pick[open] .dv-pick__chevron{transform:rotate(225deg) translate(-1px,-1px)}
+
+.dv-pick--off{display:flex;align-items:center;gap:11px;min-height:52px;padding:10px 13px;color:#929cad;font-size:15px;font-weight:500;line-height:1.25;border:1.5px dashed #d9dfe9;border-radius:11px;background:#fafbfd}
+.dv-pick--off .dv-platform-icon{color:#a1aaba}
+.dv-off-note{flex:0 0 auto;color:#8a95a7;font-size:11px;font-weight:500;line-height:1.25;white-space:nowrap}
+
+.dv-picker{display:flex;flex-direction:column;gap:8px;margin-top:7px;padding:9px;background:var(--dv-tint);border:1px solid var(--dv-line);border-radius:11px}
+.dv-option{padding:11px 12px 12px;background:#fff;border:1px solid rgba(221,228,239,.95);border-radius:10px;box-shadow:0 1px 2px rgba(30,45,75,.035)}
+.dv-option__top{display:flex;align-items:center;flex-wrap:wrap;gap:5px 7px;margin-bottom:9px}
+.dv-option__name{color:#202838;font-size:14.5px;font-weight:700;line-height:1.3}
+.dv-option__tag{display:inline-block;padding:2px 7px;color:var(--dv-accent-strong);font-size:10.5px;font-weight:600;line-height:1.45;background:var(--dv-soft);border-radius:999px;white-space:nowrap}
+.dv-option__tag--warn{color:#8b5200;background:#fff0d8}
+.dv-option__links{display:flex;flex-wrap:wrap;gap:6px}
+
+.dv-link{display:inline-flex;align-items:center;gap:5px;min-height:31px;padding:5px 9px;color:var(--dv-accent-strong);font-size:12.5px;font-weight:600;line-height:1.35;text-align:left;text-decoration:none;background:#fff;border:1px solid var(--dv-line);border-radius:8px;transition:background-color .15s ease,color .15s ease,border-color .15s ease,transform .15s ease}
+.dv-link::after{content:"↗";font-size:11px;line-height:1;opacity:.66}
+.dv-link:hover{background:var(--dv-tint);border-color:var(--dv-accent);color:var(--dv-accent-strong)}
+.dv-link:active{transform:translateY(1px)}
+.dv-link:focus-visible{outline:3px solid var(--dv-accent);outline-offset:2px}
+.dv-link--primary{color:#fff;background:var(--dv-accent);border-color:var(--dv-accent)}
+.dv-link--primary:hover{color:#fff;background:var(--dv-accent-strong);border-color:var(--dv-accent-strong)}
+.dv-link--primary::after{opacity:.82}
+
+.dv-apps__fineprint{max-width:780px;margin:22px auto 0;color:#7a8598;font-size:12.5px;line-height:1.6;text-align:center}
+.dv-apps__fineprint strong{color:#667288;font-weight:600}
+
+.dv-guide{max-width:1360px;margin:28px auto 0;overflow:hidden;background:#fff;border:1px solid rgba(224,230,241,.9);border-radius:var(--dv-radius);box-shadow:0 9px 28px rgba(29,43,78,.08),0 1px 3px rgba(29,43,78,.04);scroll-margin-top:20px}
+.dv-guide__summary{display:flex;align-items:center;gap:14px;padding:19px 24px;list-style:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+.dv-guide__summary::-webkit-details-marker{display:none}
+.dv-guide__summary:focus-visible{outline:3px solid #2563c9;outline-offset:-3px}
+.dv-guide[open] .dv-guide__summary{border-bottom:1px solid #e9eef7}
+.dv-guide__icon{flex:0 0 44px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,#1677f2,#4b63ef);border-radius:12px;box-shadow:0 4px 12px rgba(37,99,201,.22)}
+.dv-guide__icon svg{display:block;width:23px;height:23px}
+.dv-guide__titles{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0}
+.dv-guide__eyebrow{color:#2563c9;font-size:11.5px;font-weight:700;line-height:1.4;letter-spacing:.09em;text-transform:uppercase}
+.dv-guide__title{color:#1b2233;font-size:22px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+.dv-guide__chevron{flex:0 0 auto;width:9px;height:9px;margin-right:4px;border-right:2px solid #61708a;border-bottom:2px solid #61708a;transform:rotate(45deg) translateY(-2px);transition:transform .16s ease}
+.dv-guide[open] .dv-guide__chevron{transform:rotate(225deg) translate(-1px,-1px)}
+.dv-guide__body{padding:20px 24px 22px}
+.dv-guide__lead{max-width:1060px;margin:0 0 14px;color:#4f5d74;font-size:15px;line-height:1.65}
+.dv-guide__status{margin:0 0 20px;padding:12px 15px;color:#40536e;font-size:13.5px;line-height:1.6;background:#f0f7ff;border:1px solid #d2e4fb;border-left:4px solid #2b7fe8;border-radius:10px}
+.dv-guide__status strong{color:#203a63}
+.dv-guide a{color:#1c62c9;text-decoration:underline;text-underline-offset:2px}
+.dv-guide a:hover{color:#0c4ba3}
+.dv-guide__layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.72fr);gap:24px;align-items:start}
+.dv-guide__main h4{margin:0 0 9px;color:#202b40;font-size:16px;font-weight:700;line-height:1.35}
+.dv-guide__main h4:not(:first-child){margin-top:20px}
+.dv-guide__list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.dv-guide__list li{position:relative;padding-left:25px;color:#4d5b71;font-size:14px;line-height:1.62}
+.dv-guide__list li::before{content:"";position:absolute;left:0;top:6px;width:14px;height:8px;border-left:2px solid #1a8a63;border-bottom:2px solid #1a8a63;transform:rotate(-45deg)}
+.dv-guide__list strong{color:#334155;font-weight:700}
+.dv-guide__steps{display:flex;flex-direction:column;gap:9px;margin:0;padding:0 0 0 23px}
+.dv-guide__steps li{padding-left:4px;color:#354259;font-size:14px;line-height:1.6}
+.dv-guide__steps li::marker{color:#2563c9;font-weight:700}
+.dv-guide__after{margin:0;color:#4d5b71;font-size:14px;line-height:1.62}
+.dv-guide__aside{display:flex;flex-direction:column;gap:11px}
+.dv-guide__box{padding:14px 15px;border:1px solid;border-radius:12px;font-size:13px;line-height:1.58}
+.dv-guide__box strong{display:block;margin-bottom:4px;font-size:13.5px;font-weight:700}
+.dv-guide__box p{margin:0}
+.dv-guide__box--warn{color:#6d5521;background:#fff8e8;border-color:#f4dfad}
+.dv-guide__box--warn strong{color:#805700}
+.dv-guide__box--tip{color:#405e52;background:#f2f8f5;border-color:#cfe6d9}
+.dv-guide__box--tip strong{color:#1d6650}
+.dv-guide__source{margin:18px 0 0;padding-top:13px;border-top:1px solid #edf0f5;color:#8490a2;font-size:11.5px;line-height:1.55}
+
+@media (max-width:1240px){
+  .dv-apps{max-width:760px;padding-top:36px}
+  .dv-apps__grid{grid-template-columns:1fr;gap:18px;max-width:660px;margin-left:auto;margin-right:auto}
+  .dv-card__desc{min-height:0}
+  .dv-card__head{min-height:70px}
+  .dv-guide__layout{grid-template-columns:1fr;gap:18px}
+  .dv-guide__aside{display:grid;grid-template-columns:1fr 1fr}
+}
+@media (max-width:780px){
+  .dv-guide__aside{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  .dv-apps{padding:28px 14px 36px}
+  .dv-apps__title{font-size:27px}
+  .dv-apps__lead{font-size:14.5px}
+  .dv-apps__notice{padding:12px 13px;font-size:13.5px}
+  .dv-card__head{padding:15px 16px;gap:6px 8px}
+  .dv-card__head h3{font-size:18.5px}
+  .dv-card__badge{padding:3px 8px;font-size:10.5px}
+  .dv-card__body{padding:16px 13px 16px}
+  .dv-pick>summary,.dv-pick--off{padding-left:11px;padding-right:11px;gap:9px;font-size:14.5px}
+  .dv-pick__count{display:none}
+  .dv-off-note{font-size:10.5px}
+  .dv-picker{padding:7px}
+  .dv-option{padding:10px 10px 11px}
+  .dv-link{font-size:12.5px}
+  .dv-guide{margin-top:20px}
+  .dv-guide__summary{gap:11px;padding:16px}
+  .dv-guide__icon{flex-basis:40px;width:40px;height:40px}
+  .dv-guide__title{font-size:19px}
+  .dv-guide__eyebrow{font-size:10.5px}
+  .dv-guide__body{padding:17px 16px 18px}
+  .dv-guide__lead{font-size:14px}
+  .dv-guide__status{padding:11px 12px;font-size:13px}
+  .dv-guide__list li,.dv-guide__steps li,.dv-guide__after{font-size:13.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  .dv-apps *{transition:none!important}
+}
+</style>
+</head>
+<body class="dv-demo-body">
+<!-- ===== Начало блока для вставки на сайт: <style> выше + этот <section> ===== -->
+<svg class="dv-symbols" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="dv-i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"></path></symbol>
+  <symbol id="dv-i-android" viewBox="0 0 24 24"><path fill="currentColor" d="M18.4395 5.5586c-.675 1.1664-1.352 2.3318-2.0274 3.498-.0366-.0155-.0742-.0286-.1113-.043-1.8249-.6957-3.484-.8-4.42-.787-1.8551.0185-3.3544.4643-4.2597.8203-.084-.1494-1.7526-3.021-2.0215-3.4864a1.1451 1.1451 0 0 0-.1406-.1914c-.3312-.364-.9054-.4859-1.379-.203-.475.282-.7136.9361-.3886 1.5019 1.9466 3.3696-.0966-.2158 1.9473 3.3593.0172.031-.4946.2642-1.3926 1.0177C2.8987 12.176.452 14.772 0 18.9902h24c-.119-1.1108-.3686-2.099-.7461-3.0683-.7438-1.9118-1.8435-3.2928-2.7402-4.1836a12.1048 12.1048 0 0 0-2.1309-1.6875c.6594-1.122 1.312-2.2559 1.9649-3.3848.2077-.3615.1886-.7956-.0079-1.1191a1.1001 1.1001 0 0 0-.8515-.5332c-.5225-.0536-.9392.3128-1.0488.5449zm-.0391 8.461c.3944.5926.324 1.3306-.1563 1.6503-.4799.3197-1.188.0985-1.582-.4941-.3944-.5927-.324-1.3307.1563-1.6504.4727-.315 1.1812-.1086 1.582.4941zM7.207 13.5273c.4803.3197.5506 1.0577.1563 1.6504-.394.5926-1.1038.8138-1.584.4941-.48-.3197-.5503-1.0577-.1563-1.6504.4008-.6021 1.1087-.8106 1.584-.4941z"></path></symbol>
+  <symbol id="dv-i-windows" viewBox="0 0 24 24"><path fill="currentColor" d="M2.5 4.75 10.7 3.6v7.35H2.5V4.75Zm9.25-1.3L21.5 2.1v8.85h-9.75V3.45ZM2.5 12.05h8.2v7.35l-8.2-1.15v-6.2Zm9.25 0h9.75v8.85l-9.75-1.33v-7.52Z"></path></symbol>
+  <symbol id="dv-i-linux" viewBox="0 0 24 24"><path fill="currentColor" d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.132 1.884 1.071.771-.06 1.592-.536 2.257-1.306.631-.765 1.683-1.084 2.378-1.503.348-.199.629-.469.649-.853.023-.4-.2-.811-.714-1.376v-.097l-.003-.003c-.17-.2-.25-.535-.338-.926-.085-.401-.182-.786-.492-1.046h-.003c-.059-.054-.123-.067-.188-.135a.357.357 0 00-.19-.064c.431-1.278.264-2.55-.173-3.694-.533-1.41-1.465-2.638-2.175-3.483-.796-1.005-1.576-1.957-1.56-3.368.026-2.152.236-6.133-3.544-6.139zm.529 3.405h.013c.213 0 .396.062.584.198.19.135.33.332.438.533.105.259.158.459.166.724 0-.02.006-.04.006-.06v.105a.086.086 0 01-.004-.021l-.004-.024a1.807 1.807 0 01-.15.706.953.953 0 01-.213.335.71.71 0 00-.088-.042c-.104-.045-.198-.064-.284-.133a1.312 1.312 0 00-.22-.066c.05-.06.146-.133.183-.198.053-.128.082-.264.088-.402v-.02a1.21 1.21 0 00-.061-.4c-.045-.134-.101-.2-.183-.333-.084-.066-.167-.132-.267-.132h-.016c-.093 0-.176.03-.262.132a.8.8 0 00-.205.334 1.18 1.18 0 00-.09.4v.019c.002.089.008.179.02.267-.193-.067-.438-.135-.607-.202a1.635 1.635 0 01-.018-.2v-.02a1.772 1.772 0 01.15-.768c.082-.22.232-.406.43-.533a.985.985 0 01.594-.2zm-2.962.059h.036c.142 0 .27.048.399.135.146.129.264.288.344.465.09.199.14.4.153.667v.004c.007.134.006.2-.002.266v.08c-.03.007-.056.018-.083.024-.152.055-.274.135-.393.2.012-.09.013-.18.003-.267v-.015c-.012-.133-.04-.2-.082-.333a.613.613 0 00-.166-.267.248.248 0 00-.183-.064h-.021c-.071.006-.13.04-.186.132a.552.552 0 00-.12.27.944.944 0 00-.023.33v.015c.012.135.037.2.08.334.046.134.098.2.166.268.01.009.02.018.034.024-.07.057-.117.07-.176.136a.304.304 0 01-.131.068 2.62 2.62 0 01-.275-.402 1.772 1.772 0 01-.155-.667 1.759 1.759 0 01.08-.668 1.43 1.43 0 01.283-.535c.128-.133.26-.2.418-.2zm1.37 1.706c.332 0 .733.065 1.216.399.293.2.523.269 1.052.468h.003c.255.136.405.266.478.399v-.131a.571.571 0 01.016.47c-.123.31-.516.643-1.063.842v.002c-.268.135-.501.333-.775.465-.276.135-.588.292-1.012.267a1.139 1.139 0 01-.448-.067 3.566 3.566 0 01-.322-.198c-.195-.135-.363-.332-.612-.465v-.005h-.005c-.4-.246-.616-.512-.686-.71-.07-.268-.005-.47.193-.6.224-.135.38-.271.483-.336.104-.074.143-.102.176-.131h.002v-.003c.169-.202.436-.47.839-.601.139-.036.294-.065.466-.065zm2.8 2.142c.358 1.417 1.196 3.475 1.735 4.473.286.534.855 1.659 1.102 3.024.156-.005.33.018.513.064.646-1.671-.546-3.467-1.089-3.966-.22-.2-.232-.335-.123-.335.59.534 1.365 1.572 1.646 2.757.13.535.16 1.104.021 1.67.067.028.135.06.205.067 1.032.534 1.413.938 1.23 1.537v-.043c-.06-.003-.12 0-.18 0h-.016c.151-.467-.182-.825-1.065-1.224-.915-.4-1.646-.336-1.77.465-.008.043-.013.066-.018.135-.068.023-.139.053-.209.064-.43.268-.662.669-.793 1.187-.13.533-.17 1.156-.205 1.869v.003c-.02.334-.17.838-.319 1.35-1.5 1.072-3.58 1.538-5.348.334a2.645 2.645 0 00-.402-.533 1.45 1.45 0 00-.275-.333c.182 0 .338-.03.465-.067a.615.615 0 00.314-.334c.108-.267 0-.697-.345-1.163-.345-.467-.931-.995-1.788-1.521-.63-.4-.986-.87-1.15-1.396-.165-.534-.143-1.085-.015-1.645.245-1.07.873-2.11 1.274-2.763.107-.065.037.135-.408.974-.396.751-1.14 2.497-.122 3.854a8.123 8.123 0 01.647-2.876c.564-1.278 1.743-3.504 1.836-5.268.048.036.217.135.289.202.218.133.38.333.59.465.21.201.477.335.876.335.039.003.075.006.11.006.412 0 .73-.134.997-.268.29-.134.52-.334.74-.4h.005c.467-.135.835-.402 1.044-.7zm2.185 8.958c.037.6.343 1.245.882 1.377.588.134 1.434-.333 1.791-.765l.211-.01c.315-.007.577.01.847.268l.003.003c.208.199.305.53.391.876.085.4.154.78.409 1.066.486.527.645.906.636 1.14l.003-.007v.018l-.003-.012c-.015.262-.185.396-.498.595-.63.401-1.746.712-2.457 1.57-.618.737-1.37 1.14-2.036 1.191-.664.053-1.237-.2-1.574-.898l-.005-.003c-.21-.4-.12-1.025.056-1.69.176-.668.428-1.344.463-1.897.037-.714.076-1.335.195-1.814.12-.465.308-.797.641-.984l.045-.022zm-10.814.049h.01c.053 0 .105.005.157.014.376.055.706.333 1.023.752l.91 1.664.003.003c.243.533.754 1.064 1.189 1.637.434.598.77 1.131.729 1.57v.006c-.057.744-.48 1.148-1.125 1.294-.645.135-1.52.002-2.395-.464-.968-.536-2.118-.469-2.857-.602-.369-.066-.61-.2-.723-.4-.11-.2-.113-.602.123-1.23v-.004l.002-.003c.117-.334.03-.752-.027-1.118-.055-.401-.083-.71.043-.94.16-.334.396-.4.69-.533.294-.135.64-.202.915-.47h.002v-.002c.256-.268.445-.601.668-.838.19-.201.38-.336.663-.336zm7.159-9.074c-.435.201-.945.535-1.488.535-.542 0-.97-.267-1.28-.466-.154-.134-.28-.268-.373-.335-.164-.134-.144-.333-.074-.333.109.016.129.134.199.2.096.066.215.2.36.333.292.2.68.467 1.167.467.485 0 1.053-.267 1.398-.466.195-.135.445-.334.648-.467.156-.136.149-.267.279-.267.128.016.034.134-.147.332a8.097 8.097 0 01-.69.468zm-1.082-1.583V5.64c-.006-.02.013-.042.029-.05.074-.043.18-.027.26.004.063 0 .16.067.15.135-.006.049-.085.066-.135.066-.055 0-.092-.043-.141-.068-.052-.018-.146-.008-.163-.065zm-.551 0c-.02.058-.113.049-.166.066-.047.025-.086.068-.14.068-.05 0-.13-.02-.136-.068-.01-.066.088-.133.15-.133.08-.031.184-.047.259-.005.019.009.036.03.03.05v.02h.003z"></path></symbol>
+  <symbol id="dv-i-laptop" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5.25 5h13.5c.97 0 1.75.78 1.75 1.75v8.75H3.5V6.75C3.5 5.78 4.28 5 5.25 5Zm.25 2v6.5h13V7h-13Zm-3 9.25h18.99v1.25c0 .69-.56 1.25-1.25 1.25H3.75c-.69 0-1.25-.56-1.25-1.25v-1.25Z"></path></symbol>
+  <symbol id="dv-i-tv" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5.25 4.25h13.5A2.25 2.25 0 0 1 21 6.5v8.25a2.25 2.25 0 0 1-2.25 2.25H13v1.75h3.25v1.5h-8.5v-1.5H11V17H5.25A2.25 2.25 0 0 1 3 14.75V6.5a2.25 2.25 0 0 1 2.25-2.25Zm0 1.75a.5.5 0 0 0-.5.5v8.25c0 .28.22.5.5.5h13.5a.5.5 0 0 0 .5-.5V6.5a.5.5 0 0 0-.5-.5H5.25Z"></path></symbol>
+</svg>
+<section class="dv-apps" id="dv-apps" aria-labelledby="dv-apps-title">
+  <div class="dv-apps__head">
+    <p class="dv-apps__kicker">Подключение по подписке</p>
+    <h2 class="dv-apps__title" id="dv-apps-title">Приложения для подключения</h2>
+    <p class="dv-apps__lead">Установите приложение, поддерживающее протоколы вашей подписки. Ссылку доступа получите в личном кабинете или Telegram-боте и вставьте её в клиент.</p>
+    <div class="dv-apps__notice"><span class="dv-apps__notice-icon" aria-hidden="true">i</span><p style="margin:0"><strong>Сейчас используется подписка, а не отдельные ключи.</strong> Одна HTTPS-ссылка может содержать VLESS, Hysteria 2 и Shadowsocks одновременно. Универсальные клиенты импортируют такую подписку целиком.</p></div>
+    <p class="dv-apps__hint">Нажмите на свою платформу — под кнопкой откроется список подходящих приложений.</p>
+  </div>
+  <div class="dv-apps__grid">
+<article class="dv-card dv-card--green">
+<header class="dv-card__head"><h3>Универсальные клиенты</h3><span class="dv-card__badge">3 протокола</span></header>
+<div class="dv-card__body">
+<p class="dv-card__desc">Happ, Hiddify, Karing и INCY понимают общую HTTPS-подписку и поддерживают VLESS, Hysteria 2 и Shadowsocks. Начните с них, если в одной ссылке несколько типов серверов.</p>
+<div class="dv-card__rows">
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-apple"></use></svg><span class="dv-pick__label">iPhone / iPad</span><span class="dv-pick__count">4 приложения</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Happ</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://apps.apple.com/us/app/happ-proxy-utility/id6504287215" target="_blank" rel="noopener noreferrer">App Store Global</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Hiddify</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532" target="_blank" rel="noopener noreferrer">App Store</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Karing</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://apps.apple.com/us/app/karing/id6472431552" target="_blank" rel="noopener noreferrer">App Store</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">INCY</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://apps.apple.com/us/app/incy/id6756943388" target="_blank" rel="noopener noreferrer">App Store</a></div></div>
+</div>
+</details>
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-android"></use></svg><span class="dv-pick__label">Android</span><span class="dv-pick__count">4 приложения</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Happ</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://github.com/Happ-proxy/happ-android/releases/latest/download/Happ.apk" target="_blank" rel="noopener noreferrer">APK</a><a class="dv-link" href="https://github.com/Happ-proxy/happ-android/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Hiddify</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://play.google.com/store/apps/details?id=app.hiddify.com" target="_blank" rel="noopener noreferrer">Google Play</a><a class="dv-link" href="https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-universal.apk" target="_blank" rel="noopener noreferrer">APK Universal</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Karing</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://karing.app/download" target="_blank" rel="noopener noreferrer">Скачать</a><a class="dv-link" href="https://github.com/KaringX/karing/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">INCY</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://play.google.com/store/apps/details?id=llc.itdev.incy" target="_blank" rel="noopener noreferrer">Google Play</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/Incy.apk" target="_blank" rel="noopener noreferrer">APK</a></div></div>
+</div>
+</details>
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-tv"></use></svg><span class="dv-pick__label">Android TV</span><span class="dv-pick__count">4 приложения</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Happ</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://github.com/Happ-proxy/happ-android/releases/latest/download/Happ.apk" target="_blank" rel="noopener noreferrer">APK</a><a class="dv-link" href="https://github.com/Happ-proxy/happ-android/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Hiddify</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-universal.apk" target="_blank" rel="noopener noreferrer">APK Universal</a><a class="dv-link" href="https://play.google.com/store/apps/details?id=app.hiddify.com" target="_blank" rel="noopener noreferrer">Google Play</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Karing</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://dot.karing.app/client.html?tag=android-armv7a-stable" target="_blank" rel="noopener noreferrer">Android TV (ARMv7)</a><a class="dv-link" href="https://karing.app/download" target="_blank" rel="noopener noreferrer">Все платформы</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">INCY</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://play.google.com/store/apps/details?id=llc.itdev.incy" target="_blank" rel="noopener noreferrer">Google Play</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/Incy.apk" target="_blank" rel="noopener noreferrer">APK</a></div></div>
+</div>
+</details>
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-laptop"></use></svg><span class="dv-pick__label">macOS</span><span class="dv-pick__count">4 приложения</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Happ</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://apps.apple.com/us/app/happ-proxy-utility/id6504287215" target="_blank" rel="noopener noreferrer">App Store Global</a><a class="dv-link" href="https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.macOS.universal.dmg" target="_blank" rel="noopener noreferrer">DMG Universal</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Hiddify</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532" target="_blank" rel="noopener noreferrer">App Store</a><a class="dv-link" href="https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-MacOS.dmg" target="_blank" rel="noopener noreferrer">DMG Universal</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Karing</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://karing.app/download" target="_blank" rel="noopener noreferrer">Скачать</a><a class="dv-link" href="https://github.com/KaringX/karing/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">INCY</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://apps.apple.com/us/app/incy/id6756943388" target="_blank" rel="noopener noreferrer">App Store</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-macos-arm64.dmg" target="_blank" rel="noopener noreferrer">DMG Apple Silicon · pre-alpha</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-macos-intel.dmg" target="_blank" rel="noopener noreferrer">DMG Intel · pre-alpha</a></div></div>
+</div>
+</details>
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-windows"></use></svg><span class="dv-pick__label">Windows</span><span class="dv-pick__count">4 приложения</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Happ</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.x64.exe" target="_blank" rel="noopener noreferrer">Установщик x64</a><a class="dv-link" href="https://github.com/Happ-proxy/happ-desktop/releases/latest/download/setup-Happ.arm64.exe" target="_blank" rel="noopener noreferrer">ARM64</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Hiddify</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://apps.microsoft.com/detail/9ndgwm32bnxk" target="_blank" rel="noopener noreferrer">Microsoft Store</a><a class="dv-link" href="https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Windows-Setup-x64.exe" target="_blank" rel="noopener noreferrer">Установщик x64</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Karing</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://karing.app/download" target="_blank" rel="noopener noreferrer">Скачать</a><a class="dv-link" href="https://github.com/KaringX/karing/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">INCY</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span> <span class="dv-option__tag dv-option__tag--warn">pre-alpha</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-windows-setup.exe" target="_blank" rel="noopener noreferrer">Установщик x64</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-windows-arm64-setup.exe" target="_blank" rel="noopener noreferrer">ARM64</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-windows-portable.zip" target="_blank" rel="noopener noreferrer">Portable x64</a></div></div>
+</div>
+</details>
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-linux"></use></svg><span class="dv-pick__label">Linux</span><span class="dv-pick__count">4 приложения</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Happ</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://github.com/Happ-proxy/happ-desktop/releases/latest" target="_blank" rel="noopener noreferrer">Все пакеты</a><a class="dv-link" href="https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.x64.deb" target="_blank" rel="noopener noreferrer">DEB x64</a><a class="dv-link" href="https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.x64.rpm" target="_blank" rel="noopener noreferrer">RPM x64</a><a class="dv-link" href="https://github.com/Happ-proxy/happ-desktop/releases/latest/download/Happ.linux.x64.pkg.tar.zst" target="_blank" rel="noopener noreferrer">Arch x64</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Hiddify</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Linux-x64.AppImage" target="_blank" rel="noopener noreferrer">AppImage x64</a><a class="dv-link" href="https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Debian-x64.deb" target="_blank" rel="noopener noreferrer">DEB x64</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">Karing</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://karing.app/download" target="_blank" rel="noopener noreferrer">Скачать</a><a class="dv-link" href="https://github.com/KaringX/karing/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">INCY</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span> <span class="dv-option__tag dv-option__tag--warn">pre-alpha</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://github.com/INCY-DEV/incy-platforms/releases/latest" target="_blank" rel="noopener noreferrer">Все сборки</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-linux-x64.deb" target="_blank" rel="noopener noreferrer">DEB x64</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-linux-x64.rpm" target="_blank" rel="noopener noreferrer">RPM x64</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-linux-x64.pkg.tar.zst" target="_blank" rel="noopener noreferrer">Arch x64</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-linux-arm64.deb" target="_blank" rel="noopener noreferrer">DEB ARM64</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-linux-arm64.rpm" target="_blank" rel="noopener noreferrer">RPM ARM64</a><a class="dv-link" href="https://github.com/INCY-DEV/incy-platforms/releases/download/latest/incy-linux-arm64.pkg.tar.zst" target="_blank" rel="noopener noreferrer">Arch ARM64</a></div></div>
+</div>
+</details>
+</div>
+</div>
+</article>
+<article class="dv-card dv-card--dark">
+<header class="dv-card__head"><h3>v2RayTun / v2rayNG</h3><span class="dv-card__badge">Android · Windows</span></header>
+<div class="dv-card__body">
+<p class="dv-card__desc">Лёгкие клиенты для Android и Windows. v2RayTun работает на Android, Android TV и Windows, v2rayNG — на Android. Поддерживают VLESS, Hysteria 2 и Shadowsocks.</p>
+<div class="dv-card__rows">
+<div class="dv-pick dv-pick--off" aria-label="iPhone / iPad: официального приложения нет"><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-apple"></use></svg><span class="dv-pick__label">iPhone / iPad</span><span class="dv-off-note">нет официальной версии</span></div>
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-android"></use></svg><span class="dv-pick__label">Android</span><span class="dv-pick__count">2 приложения</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">v2RayTun</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://play.google.com/store/apps/details?id=com.v2raytun.android" target="_blank" rel="noopener noreferrer">Google Play</a><a class="dv-link" href="https://v2raytun.lxst-code.workers.dev/android" target="_blank" rel="noopener noreferrer">Universal APK</a><a class="dv-link" href="https://github.com/LXST-CODE/v2RayTun/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a></div></div>
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">v2rayNG</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://github.com/2dust/v2rayNG/releases/latest" target="_blank" rel="noopener noreferrer">GitHub Releases</a></div></div>
+</div>
+</details>
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-tv"></use></svg><span class="dv-pick__label">Android TV</span><span class="dv-pick__count">1 приложение</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">v2RayTun</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://v2raytun.lxst-code.workers.dev/android" target="_blank" rel="noopener noreferrer">Universal APK</a><a class="dv-link" href="https://github.com/LXST-CODE/v2RayTun/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a></div></div>
+</div>
+</details>
+<div class="dv-pick dv-pick--off" aria-label="macOS: официального приложения нет"><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-laptop"></use></svg><span class="dv-pick__label">macOS</span><span class="dv-off-note">нет официальной версии</span></div>
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-windows"></use></svg><span class="dv-pick__label">Windows</span><span class="dv-pick__count">1 приложение</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">v2RayTun</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://v2raytun.lxst-code.workers.dev/windows" target="_blank" rel="noopener noreferrer">Установщик x64</a><a class="dv-link" href="https://github.com/LXST-CODE/v2RayTun/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a></div></div>
+</div>
+</details>
+<div class="dv-pick dv-pick--off" aria-label="Linux: официального приложения нет"><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-linux"></use></svg><span class="dv-pick__label">Linux</span><span class="dv-off-note">нет официальной версии</span></div>
+</div>
+</div>
+</article>
+<article class="dv-card dv-card--blue">
+<header class="dv-card__head"><h3>V2Box</h3><span class="dv-card__badge">Apple · Android</span></header>
+<div class="dv-card__body">
+<p class="dv-card__desc">V2Box — для iPhone, iPad, Mac и Android: VLESS, Hysteria 2 и Shadowsocks. Официальных версий для Windows, Linux и Android TV нет.</p>
+<div class="dv-card__rows">
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-apple"></use></svg><span class="dv-pick__label">iPhone / iPad</span><span class="dv-pick__count">1 приложение</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">V2Box</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690" target="_blank" rel="noopener noreferrer">App Store</a></div></div>
+</div>
+</details>
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-android"></use></svg><span class="dv-pick__label">Android</span><span class="dv-pick__count">1 приложение</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">V2Box</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://play.google.com/store/apps/details?id=dev.hexasoftware.v2box" target="_blank" rel="noopener noreferrer">Google Play</a></div></div>
+</div>
+</details>
+<div class="dv-pick dv-pick--off" aria-label="Android TV: официального приложения нет"><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-tv"></use></svg><span class="dv-pick__label">Android TV</span><span class="dv-off-note">нет официальной версии</span></div>
+<details class="dv-pick">
+<summary><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-laptop"></use></svg><span class="dv-pick__label">macOS</span><span class="dv-pick__count">1 приложение</span><span class="dv-pick__chevron" aria-hidden="true"></span></summary>
+<div class="dv-picker">
+<div class="dv-option"><div class="dv-option__top"><span class="dv-option__name">V2Box</span><span class="dv-option__tag">VLESS · Hysteria 2 · Shadowsocks</span></div><div class="dv-option__links"><a class="dv-link dv-link--primary" href="https://apps.apple.com/us/app/v2box-v2ray-client/id6446814690" target="_blank" rel="noopener noreferrer">App Store</a></div></div>
+</div>
+</details>
+<div class="dv-pick dv-pick--off" aria-label="Windows: официального приложения нет"><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-windows"></use></svg><span class="dv-pick__label">Windows</span><span class="dv-off-note">нет официальной версии</span></div>
+<div class="dv-pick dv-pick--off" aria-label="Linux: официального приложения нет"><svg class="dv-platform-icon" aria-hidden="true"><use href="#dv-i-linux"></use></svg><span class="dv-pick__label">Linux</span><span class="dv-off-note">нет официальной версии</span></div>
+</div>
+</div>
+</article>
+  </div>
+  <details class="dv-guide" id="dv-apple-region" open>
+  <summary class="dv-guide__summary">
+    <span class="dv-guide__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#dv-i-apple"></use></svg></span>
+    <span class="dv-guide__titles"><span class="dv-guide__eyebrow">Инструкция · iPhone и iPad</span><span class="dv-guide__title">Как сменить регион App Store</span></span>
+    <span class="dv-guide__chevron" aria-hidden="true"></span>
+  </summary>
+  <div class="dv-guide__body">
+    <p class="dv-guide__lead">Если нужного приложения нет в российском App Store, можно перейти на Apple Account другой страны. Смена региона затрагивает весь аккаунт, а не только магазин приложений.</p>
+    <div class="dv-guide__status"><strong>Для российских аккаунтов.</strong> С апреля 2026 Apple упростила смену региона: <a href="https://rg.ru/2026/04/03/rossiiane-mogut-smenit-region-v-akkaunte-apple-v-uproshchennom-rezhime.html" target="_blank" rel="noopener noreferrer">по сообщениям «Российской газеты»</a>, активные подписки, кроме Apple Music, могут перенестись автоматически, а карта нового региона часто не нужна. Мастер может вести себя по-разному — следуйте его подсказкам.</div>
+    <div class="dv-guide__layout">
+      <div class="dv-guide__main">
+        <h4>Перед сменой региона</h4>
+        <ul class="dv-guide__list">
+          <li><strong>Обнулите баланс Apple Account.</strong> Потратьте остаток на покупки или подписки. Если сумма меньше стоимости минимального товара в App Store, обратитесь в поддержку Apple для обнуления.</li>
+          <li><strong>Проверьте подписки.</strong> Официальная инструкция требует отменить те, которые мешают смене региона. Apple Music придётся отменить; остальные на российском аккаунте обычно переносятся автоматически.</li>
+          <li><strong>Проверьте семейный доступ.</strong> Если вы состоите в группе «Семейный доступ», смена региона может быть недоступна — выйдите из неё.</li>
+          <li><strong>Завершите незавершённые операции.</strong> Дождитесь окончания аренды фильмов, предзаказов и возвратов.</li>
+          <li><strong>Подготовьте способ оплаты и адрес</strong> для новой страны, если мастер их запросит. В некоторых странах для бесплатных приложений доступен вариант «Нет» (None).</li>
+        </ul>
+        <h4>Как изменить регион</h4>
+        <ol class="dv-guide__steps">
+          <li>Откройте «Настройки» и нажмите на своё имя вверху.</li>
+          <li>Перейдите в «Медиа и покупки». На некоторых версиях iOS сначала нужно нажать «Просмотреть аккаунт».</li>
+          <li>Выберите «Страна/регион», укажите новую страну и нажмите «Продолжить».</li>
+          <li>Примите обновлённые условия Apple.</li>
+          <li>Выберите способ оплаты и заполните платёжный адрес для выбранной страны. Если доступен вариант «Нет» (None), его можно выбрать для бесплатных приложений.</li>
+          <li>Нажмите «Готово». Затем откройте App Store; если регион не изменился, выйдите из магазина и войдите снова.</li>
+        </ol>
+        <h4>После смены</h4>
+        <p class="dv-guide__after">Найдите приложение в App Store и нажмите «Загрузить». Не все приложения доступны в каждом регионе: выбирайте страну, где нужный клиент опубликован.</p>
+      </div>
+      <aside class="dv-guide__aside">
+        <div class="dv-guide__box dv-guide__box--warn"><strong>Важно</strong><p>Смена региона меняет страну всего Apple Account. Условия покупок, подписки и доступность сервисов изменятся; часть ранее купленного контента может стать недоступной.</p></div>
+        <div class="dv-guide__box dv-guide__box--tip"><strong>Если не хотите менять основной аккаунт</strong><p>Создайте отдельный Apple Account с нужным регионом и используйте его только в «Медиа и покупки». Основной аккаунт с iCloud останется прежним.</p></div>
+      </aside>
+    </div>
+    <p class="dv-guide__source">Официальная инструкция: <a href="https://support.apple.com/en-us/118283" target="_blank" rel="noopener noreferrer">Change your Apple Account country or region — Apple Support</a> (обновлено 15 декабря 2026).</p>
+  </div>
+</details>
+  <p class="dv-apps__fineprint"><strong>Все ссылки ведут на официальные сайты, магазины приложений и страницы релизов.</strong> Happ для Android сейчас распространяется только как APK с GitHub. Доступность в App Store зависит от региона. Настольные сборки INCY для Windows и Linux находятся в статусе pre-alpha.</p>
+</section>
+<!-- ===== Конец блока для вставки на сайт ===== -->
+</body>
+</html>

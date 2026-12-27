@@ -224,16 +224,13 @@ class PublicKeyCopyTests(PublicCopyMixin, TestCase):
         )
 
     def test_public_pages_talk_about_keys(self):
-        instruction = self._render_public("home/instruction.html")
+
         faq = self._render_public("home/sections/faq.html")
-        apps = self._render_public("home/sections/app_links_body.html")
         prices = self._render_public("home/sections/price_detail.html", {"prices": self.prices})
         servers = self._render_public("dashboard/includes/servers.html", {"servers": []})
         oferta = self._render_public("home/sections/oferta_body.html")
         policy = self._render_public("home/sections/policy_body.html")
-        self.assertIn("Создайте ключ", instruction)
         self.assertIn("неограниченное количество устройств", faq)
-        self.assertIn("получите ключ", apps)
         self.assertIn("Ключ на 1 месяц", prices)
         self.assertIn("Бесплатная замена ключа", prices)
         self.assertIn("можно создать ключ", servers)
@@ -254,16 +251,12 @@ class PublicSubscriptionCopyTests(PublicCopyMixin, TestCase):
         )
 
     def test_public_pages_talk_about_subscription(self):
-        instruction = self._render_public("home/instruction.html")
         faq = self._render_public("home/sections/faq.html")
-        apps = self._render_public("home/sections/app_links_body.html")
         prices = self._render_public("home/sections/price_detail.html", {"prices": self.prices})
         servers = self._render_public("dashboard/includes/servers.html", {"servers": []})
         oferta = self._render_public("home/sections/oferta_body.html")
         policy = self._render_public("home/sections/policy_body.html")
-        self.assertIn("Получите подписку", instruction)
         self.assertIn("одну ссылку подписки", faq)
-        self.assertIn("ссылку подписки", apps)
         self.assertIn("Подписка на 1 месяц", prices)
         self.assertIn("Бесплатное обновление подписки", prices)
         self.assertIn("страну выбирать не нужно", servers)

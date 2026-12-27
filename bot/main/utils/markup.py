@@ -59,36 +59,46 @@ def choose_protocol(user: TelegramUser = None):
     return markup
 
 
+
+HAPP_IOS_URL = 'https://apps.apple.com/us/app/happ-proxy-utility/id6504287215'
+HIDDIFY_ANDROID_PLAY_URL = 'https://play.google.com/store/apps/details?id=app.hiddify.com'
+HIDDIFY_WINDOWS_URL = 'https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Windows-Setup-x64.exe'
+HIDDIFY_LINUX_URL = 'https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Linux-x64.AppImage'
+V2RAYNG_ANDROID_URL = 'https://github.com/2dust/v2rayNG/releases/latest'
+V2RAYTUN_ANDROID_APK_URL = 'https://v2raytun.lxst-code.workers.dev/android'
+V2BOX_ANDROID_URL = 'https://play.google.com/store/apps/details?id=dev.hexasoftware.v2box'
+
+
 def download_app():
     markup = InlineKeyboardMarkup()
     if subscription_link_enabled():
         markup.add(InlineKeyboardButton(
             text='📱 iPhone/iPad (Happ)',
-            url='https://apps.apple.com/ru/app/happ-proxy-utility-plus/id6746188973',
+            url=HAPP_IOS_URL,
         ))
         markup.add(InlineKeyboardButton(
             text='📱 Android (Hiddify)',
-            url='https://play.google.com/store/apps/details?id=app.hiddify.com&hl=ru',
+            url=HIDDIFY_ANDROID_PLAY_URL,
         ))
         markup.add(InlineKeyboardButton(
             text='📱 Android (v2rayNG)',
-            url='https://play.google.com/store/apps/details?id=com.v2ray.ang&hl=ru',
+            url=V2RAYNG_ANDROID_URL,
         ))
         markup.add(InlineKeyboardButton(
-            text='📺 Android TV (v2raytun)',
-            url='https://play.google.com/store/apps/details?id=com.v2raytun.android&hl=ru',
+            text='📺 Android TV (v2RayTun)',
+            url=V2RAYTUN_ANDROID_APK_URL,
         ))
         markup.add(InlineKeyboardButton(
             text='💻 Windows (Hiddify)',
-            url='https://github.com/hiddify/hiddify-app/releases',
+            url=HIDDIFY_WINDOWS_URL,
         ))
         markup.add(InlineKeyboardButton(
             text='💻 macOS (Happ)',
-            url='https://apps.apple.com/ru/app/happ-proxy-utility-plus/id6746188973',
+            url=HAPP_IOS_URL,
         ))
         markup.add(InlineKeyboardButton(
             text='💻 Linux (Hiddify)',
-            url='https://github.com/hiddify/hiddify-app/releases',
+            url=HIDDIFY_LINUX_URL,
         ))
     else:
         markup.add(InlineKeyboardButton(text=f'📱 iPhone/iPad (Outline)',
@@ -104,16 +114,17 @@ def download_app():
         markup.add(InlineKeyboardButton(text=f'💻 Linux (Outline)',
                                         url=f'https://s3.amazonaws.com/outline-releases/client/linux/stable/Outline-Client.AppImage'))
         markup.add(InlineKeyboardButton(text=f'📱 iPhone/iPad (Vless)',
-                                        url=f'https://apps.apple.com/ru/app/happ-proxy-utility-plus/id6746188973'))
+                                        url=HAPP_IOS_URL))
         markup.add(InlineKeyboardButton(text=f'📱 Android (Vless)',
-                                        url=f'https://play.google.com/store/apps/details?id=dev.hexasoftware.v2box&hl=ru&pli=1'))
+                                        url=V2BOX_ANDROID_URL))
         markup.add(InlineKeyboardButton(text=f'📺 Android TV (Vless)',
-                                        url=f'https://play.google.com/store/apps/details?id=com.v2raytun.android&hl=ru&pli=1'))
+                                        url=V2RAYTUN_ANDROID_APK_URL))
         markup.add(InlineKeyboardButton(text=f'💻 Windows (Vless)',
                                         url=f'https://github.com/InvisibleManVPN/InvisibleMan-XRayClient/releases'))
         markup.add(InlineKeyboardButton(text=f'💻 MacOS (Vless)',
                                         url=f'https://disk.yandex.ru/d/lbLtZZ_7KMsbmw'))
         markup.add(InlineKeyboardButton(text=f'💻 Linux (Vless)', url=f'https://snapcraft.io/v4freedom'))
+    markup.add(InlineKeyboardButton(text='📋 Все приложения', url=f'{ALIAS_DOMAIN}/app_links/'))
     markup.add(InlineKeyboardButton(text=f'Приложение установлено 👌', callback_data=f'app_installed'))
     markup.add(btn_back)
     return markup
@@ -121,7 +132,7 @@ def download_app():
 
 def help_markup():
     markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton(text='Ссылки на скачивание', url=f'{ALIAS_DOMAIN}/outline_links/'))
+    markup.add(InlineKeyboardButton(text='Ссылки на скачивание', url=f'{ALIAS_DOMAIN}/app_links/'))
     markup.add(InlineKeyboardButton(text='Документы сервиса', url=f'{ALIAS_DOMAIN}/documents/'))
     markup.add(InlineKeyboardButton(text='Инструкция', url=f'{ALIAS_DOMAIN}/instruction/'))
     markup.add(InlineKeyboardButton(text='Договор оферты', url=f'{ALIAS_DOMAIN}/oferta/'))

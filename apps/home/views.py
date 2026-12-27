@@ -1,5 +1,8 @@
 import logging
-from django.views.generic import TemplateView
+from django.utils.decorators import method_decorator
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.generic import RedirectView, TemplateView
+
 
 from bot.models import Prices, Server
 
@@ -50,8 +53,16 @@ class DocumentsView(TemplateView):
     template_name = 'home/documents.html'
 
 
-class InstructionView(TemplateView):
-    template_name = 'home/instruction.html'
+class NoIndexEmbeddableView(TemplateView):
+    def render_to_response(self, context, **response_kwargs):
+        response = super().render_to_response(context, **response_kwargs)
+        response['X-Robots-Tag'] = 'noindex, nofollow'
+        return response
+
+
+@method_decorator(xframe_options_sameorigin, name='dispatch')
+class InstructionView(NoIndexEmbeddableView):
+    template_name = 'dashboard/includes/rus_no_vpn_instruction.html'
 
 
 class FaqView(TemplateView):
@@ -74,8 +85,14 @@ class SiteMapView(TemplateView):
     template_name = 'home/sitemap.html'
 
 
-class OutlineLinksView(TemplateView):
-    template_name = 'home/app_links.html'
+@method_decorator(xframe_options_sameorigin, name='dispatch')
+class AppLinksView(NoIndexEmbeddableView):
+    template_name = 'dashboard/includes/app_list_current.html'
+
+
+class OutlineLinksRedirectView(RedirectView):
+    pattern_name = 'app_links'
+    permanent = True
 
 
 class RobotsTXTView(TemplateView):

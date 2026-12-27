@@ -243,7 +243,11 @@
                         {% include 'dashboard/includes/main-info.html' %}
                     </div>
                     <div id="app-links" class="content-section dv-panel-section" tabindex="-1">
-                        {% include 'home/sections/app_links_body.html' %}
+
+                        <iframe class="dv-embed-frame"
+                                data-src="{% url 'app_links' %}"
+                                title="Приложения для подключения"
+                                loading="lazy"></iframe>
                     </div>
                     <div id="servers" class="content-section dv-panel-section" tabindex="-1">
                         {% include 'dashboard/includes/servers.html' %}
@@ -266,7 +270,10 @@
                         {% include 'dashboard/includes/bot-info.html' %}
                     </div>
                     <div id="instruction" class="content-section dv-panel-section" tabindex="-1">
-                        {% include 'home/instruction.html' %}
+                        <iframe class="dv-embed-frame"
+                                data-src="{% url 'instruction' %}"
+                                title="Инструкция"
+                                loading="lazy"></iframe>
                     </div>
                     <div id="faq" class="content-section dv-panel-section" tabindex="-1">
                         {% include 'home/sections/faq.html' %}
@@ -283,6 +290,17 @@
                 const contentSections = document.querySelectorAll('.content-section');
                 const mobileSelect = document.getElementById('dv-section-select');
                 const requestedSection = "{{ open_section|default:'' }}";
+
+                function loadEmbed(sectionId) {
+                    const section = document.getElementById(sectionId);
+                    if (!section) {
+                        return;
+                    }
+                    const frame = section.querySelector('iframe[data-src]');
+                    if (frame && !frame.getAttribute('src')) {
+                        frame.setAttribute('src', frame.getAttribute('data-src'));
+                    }
+                }
 
                 function setActiveLink(link) {
                     navLinks.forEach(function (navLink) {
@@ -327,6 +345,7 @@
                     if (mobileSelect) {
                         mobileSelect.value = targetId;
                     }
+                    loadEmbed(targetId);
                 }
 
                 navLinks.forEach(function (link) {
@@ -391,6 +410,7 @@
                     if (mobileSelect) {
                         mobileSelect.value = requestedSection;
                     }
+                    loadEmbed(requestedSection);
                     setTimeout(function () {
                         var el = document.getElementById(requestedSection);
                         if (el) {
@@ -399,6 +419,22 @@
                     }, 100);
                 } else if (mobileSelect && !requestedSection) {
                     mobileSelect.value = 'main-info';
+                }
+
+                if (window.innerWidth < 768 && 'IntersectionObserver' in window) {
+                    var embedObserver = new IntersectionObserver(function (entries) {
+                        entries.forEach(function (entry) {
+                            if (entry.isIntersecting) {
+                                loadEmbed(entry.target.id);
+                            }
+                        });
+                    }, {rootMargin: '200px 0px'});
+                    ['app-links', 'instruction'].forEach(function (sectionId) {
+                        var section = document.getElementById(sectionId);
+                        if (section) {
+                            embedObserver.observe(section);
+                        }
+                    });
                 }
 
                 if (mobileSelect) {
@@ -508,6 +544,21 @@
 
         .dv-mobile-nav .form-control {
             border-radius: 8px;
+        }
+
+        .dashboard-lk-main > .content-section#app-links,
+        .dashboard-lk-main > .content-section#instruction {
+            padding: 0;
+            overflow: hidden;
+            background: #f3f5fa;
+        }
+
+        .dv-embed-frame {
+            display: block;
+            width: 100%;
+            min-height: 80vh;
+            border: 0;
+            background: #f3f5fa;
         }
 
         .notify-pill-wrap {
