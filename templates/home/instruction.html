@@ -1,139 +1,23 @@
-{% extends 'layouts/base.html' %}
-
 {% load static %}
-{% block title %}Инструкция{% endblock title %}
 
-{% block content %}
-<div class="mb-5" style="background:#00204a;">
-    {% include 'home/sections/header.html' %}
-</div>
-
-
-<div class="container mt-5 pt-4 mb-5">
-    <h1 class="mb-4">Инструкция по подключению</h1>
-
-    {% if subscription_link_enabled %}
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Шаг 1. Установите приложение</h5>
-            <p class="card-text">
-                Установите Happ, Hiddify или v2rayNG. Ссылки на скачивание есть в разделе
-                «Приложения для подключения».
-            </p>
-        </div>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Инструкция по подключению — DomVPS</title>
+    <link rel="stylesheet" href="{% static 'css/bootstrap.css' %}">
+    <style>
+        body { background: #f3f5fa; }
+        .dv-connect-page { max-width: 860px; margin: 0 auto; padding: 24px 16px 40px; }
+        .dv-connect-instruction .card { border: none; border-radius: 12px; }
+        .dv-connect-instruction .card-title { color: #13056e; }
+    </style>
+</head>
+<body>
+    <div class="dv-connect-page">
+        {% include 'dashboard/includes/connect-instruction.html' %}
     </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Шаг 2. Получите подписку</h5>
-            <p class="card-text">
-                После оплаты в личном кабинете откройте раздел подключения и нажмите «Получить подписку».
-                Выберите <code>SS / VLESS</code> или <code>Hysteria2</code>. Страну выбирать не нужно.
-            </p>
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Шаг 3. Скопируйте ссылку подписки</h5>
-            <p class="card-text">
-                Нажмите на ссылку подписки, чтобы скопировать её в буфер обмена.
-            </p>
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Шаг 4. Импортируйте подписку в приложение</h5>
-            <p class="card-text">
-                В Happ, Hiddify или v2rayNG добавьте подписку из буфера обмена.
-                Список серверов появится в приложении — выберите нужный и подключитесь.
-            </p>
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Российские сервисы</h5>
-            <p class="card-text mb-0">
-                Через VPN российские сайты и сервисы не открываются. Для них отключите VPN
-                или пользуйтесь ими без подключения.
-            </p>
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Если у вас ещё старый ключ</h5>
-            <p class="card-text mb-0">
-                Старый ключ продолжит работать, пока вы не получите новую подписку.
-                Ключ <code>ss://</code> можно вставить в приложение Outline.
-                После получения подписки используйте Happ, Hiddify или v2rayNG.
-            </p>
-        </div>
-    </div>
-    {% else %}
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Шаг 1. Создайте ключ</h5>
-            <p class="card-text">
-                После оплаты подписки в личном кабинете перейдите в раздел «Ключи» и нажмите кнопку «Создать».
-            </p>
-            <img class="img-fluid rounded border"
-                 src="{% static 'images/instructions/инструкция_html_ea434e64.png' %}"
-                 alt="Создание ключа">
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Шаг 2. Выберите параметры</h5>
-            <p class="card-text">
-                Выберите протокол (рекомендуем <code>vless</code>) и страну, затем нажмите «Подтвердить».
-            </p>
-            <img class="img-fluid rounded border"
-                 src="{% static 'images/instructions/инструкция_html_2fa1b004.png' %}"
-                 alt="Выбор протокола и страны">
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Шаг 3. Скопируйте ключ</h5>
-            <p class="card-text">
-                Нажмите на созданный ключ, чтобы скопировать его в буфер обмена.
-            </p>
-            <img class="img-fluid rounded border"
-                 src="{% static 'images/instructions/инструкция_html_2ba0d3ca.png' %}"
-                 alt="Копирование ключа">
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Шаг 4. Вставьте ключ в VPN-клиент</h5>
-            <p class="card-text">Вставьте скопированный ключ в приложение выбранного протокола.</p>
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Пример на ПК</h5>
-            <img class="img-fluid rounded border"
-                 src="{% static 'images/instructions/инструкция_html_7f645426.png' %}"
-                 alt="Пример на ПК">
-        </div>
-    </div>
-
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="card-title">Пример на мобильном устройстве</h5>
-            <img class="img-fluid rounded border"
-                 src="{% static 'images/instructions/инструкция_html_53f7f014.png' %}"
-                 alt="Пример на мобильном устройстве">
-        </div>
-    </div>
-    {% endif %}
-</div>
-
-{% endblock content %}
+</body>
+</html>

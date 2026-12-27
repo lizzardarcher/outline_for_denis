@@ -8,12 +8,11 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from apps.dashboard.views import ProfileView
-from apps.home.views import AppLinksView, InstructionView
+from apps.home.views import AppLinksView, InstructionView, RuSitesView
 from bot.models import Prices, ReferralSettings, TelegramUser, UserProfile
 
 
-
-HIDDEN_PATHS = ("/instruction/", "/app_links/", "/outline_links/")
+HIDDEN_PATHS = ("/instruction/", "/app_links/", "/outline_links/", "/ru-sites/")
 BOT_UTILS_DIR = Path(__file__).resolve().parents[2] / "bot" / "main" / "utils"
 
 
@@ -60,24 +59,35 @@ class HiddenGuidesPagesTests(TestCase):
 
     def test_instruction_and_apps_are_public_without_login(self):
         instruction_request = self._request("/instruction/")
+        ru_sites_request = self._request("/ru-sites/")
         apps_request = self._request("/app_links/")
         instruction = InstructionView.as_view()(instruction_request)
+        ru_sites = RuSitesView.as_view()(ru_sites_request)
         apps = AppLinksView.as_view()(apps_request)
         instruction.render()
+        ru_sites.render()
         apps.render()
 
         self.assertEqual(instruction.status_code, 200)
+        self.assertEqual(ru_sites.status_code, 200)
         self.assertEqual(apps.status_code, 200)
         instruction_html = instruction.content.decode("utf-8")
+        ru_sites_html = ru_sites.content.decode("utf-8")
         apps_html = apps.content.decode("utf-8")
-        self.assertIn("Не открываются российские сайты через VPN?", instruction_html)
+        self.assertIn("Инструкция по подключению", instruction_html)
+        self.assertIn("Добавьте", instruction_html)
+        self.assertNotIn("Не открываются российские сайты через VPN?", instruction_html)
+        self.assertIn("Не открываются российские сайты через VPN?", ru_sites_html)
         self.assertIn("noindex, nofollow", instruction_html)
+        self.assertIn("noindex, nofollow", ru_sites_html)
         self.assertIn("Приложения для подключения", apps_html)
         self.assertIn("Happ", apps_html)
         self.assertIn("noindex, nofollow", apps_html)
         self.assertEqual(instruction["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(ru_sites["X-Robots-Tag"], "noindex, nofollow")
         self.assertEqual(apps["X-Robots-Tag"], "noindex, nofollow")
         self.assertEqual(instruction["X-Frame-Options"], "SAMEORIGIN")
+        self.assertEqual(ru_sites["X-Frame-Options"], "SAMEORIGIN")
         self.assertEqual(apps["X-Frame-Options"], "SAMEORIGIN")
 
     def test_outline_links_redirects_to_app_links(self):
@@ -127,12 +137,18 @@ class CabinetGuidesEmbedTests(TestCase):
         view.request = request
         view.kwargs = {}
         html = render_to_string("dashboard/index.html", view.get_context_data(), request=request)
-        self.assertIn('data-src="/instruction/"', html)
+        self.assertIn("Инструкция по подключению", html)
+        self.assertIn("Добавьте", html)
+        self.assertIn('data-src="/ru-sites/"', html)
         self.assertIn('data-src="/app_links/"', html)
         self.assertIn('id="tab-instruction"', html)
+        self.assertIn('id="tab-ru-sites"', html)
         self.assertIn('id="tab-app-links"', html)
-        self.assertNotIn("Инструкция по подключению", html)
-        self.assertNotIn("home/instruction.html", html)
+        self.assertNotIn('data-src="/instruction/"', html)
+        instruction_pos = html.find('id="tab-instruction"')
+        ru_sites_pos = html.find('id="tab-ru-sites"')
+        faq_pos = html.find('id="tab-faq"')
+        self.assertTrue(instruction_pos < ru_sites_pos < faq_pos)
 
 
 
@@ -173,6 +189,7 @@ class BotGuideLinksTests(TestCase):
         ]
 
         self.assertTrue(any(url.endswith("/instruction/") for url in help_urls))
+        self.assertTrue(any(url.endswith("/ru-sites/") for url in help_urls))
         self.assertTrue(any(url.endswith("/app_links/") for url in help_urls))
         self.assertFalse(any("/outline_links/" in url for url in help_urls))
         self._assert_current_download_buttons(markup)

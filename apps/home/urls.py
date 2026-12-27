@@ -14,6 +14,7 @@ urlpatterns = [
     path('personal-data-consent/', views.PersonalDataConsentView.as_view(), name='personal_data_consent'),
     path('documents/', views.DocumentsView.as_view(), name='documents'),
     path('instruction/', views.InstructionView.as_view(), name='instruction'),
+    path('ru-sites/', views.RuSitesView.as_view(), name='ru_sites'),
     path('faq/', views.FaqView.as_view(), name='faq'),
     path('advantages/', views.AdvantagesView.as_view(), name='advantages'),
     path('site_map/', views.SiteMapView.as_view(), name='site_map'),
@@ -21,5 +22,4 @@ urlpatterns = [
     path('outline_links/', views.OutlineLinksRedirectView.as_view(), name='outline_links'),
     path('robots.txt', views.RobotsTXTView.as_view(content_type="text/plain"), name='robots.txt'),
     # path('sitemap.xml/', views.SitemapXMLView.as_view(content_type="text/plain"), name='sitemap'),
-
 ]

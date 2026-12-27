@@ -158,6 +158,18 @@
                             </li>
                             <li class="nav-item" role="none">
                                 <a class="nav-link dashboard-lk-tab"
+                                   href="{% url 'profile' %}?section=ru-sites"
+                                   data-target="ru-sites"
+                                   id="tab-ru-sites"
+                                   role="tab"
+                                   aria-selected="false"
+                                   aria-controls="ru-sites"
+                                   tabindex="-1">
+                                    <i class="fa fa-globe fa-fw mr-2" aria-hidden="true"></i> Российские сайты
+                                </a>
+                            </li>
+                            <li class="nav-item" role="none">
+                                <a class="nav-link dashboard-lk-tab"
                                    href="{% url 'profile' %}?section=faq"
                                    data-target="faq"
                                    id="tab-faq"
@@ -192,6 +204,7 @@
                                 <option value="tg-proxy">TG Proxy</option>
                             {% endif %}
                             <option value="instruction">Инструкция</option>
+                            <option value="ru-sites">Российские сайты</option>
                             <option value="faq">FAQ</option>
                         </select>
                     </div>
@@ -270,9 +283,12 @@
                         {% include 'dashboard/includes/bot-info.html' %}
                     </div>
                     <div id="instruction" class="content-section dv-panel-section" tabindex="-1">
+                        {% include 'dashboard/includes/connect-instruction.html' with instruction_in_cabinet=True %}
+                    </div>
+                    <div id="ru-sites" class="content-section dv-panel-section" tabindex="-1">
                         <iframe class="dv-embed-frame"
-                                data-src="{% url 'instruction' %}"
-                                title="Инструкция"
+                                data-src="{% url 'ru_sites' %}"
+                                title="Не открываются российские сайты через VPN?"
                                 loading="lazy"></iframe>
                     </div>
                     <div id="faq" class="content-section dv-panel-section" tabindex="-1">
@@ -429,7 +445,7 @@
                             }
                         });
                     }, {rootMargin: '200px 0px'});
-                    ['app-links', 'instruction'].forEach(function (sectionId) {
+                    ['app-links', 'ru-sites'].forEach(function (sectionId) {
                         var section = document.getElementById(sectionId);
                         if (section) {
                             embedObserver.observe(section);
@@ -547,7 +563,7 @@
         }
 
         .dashboard-lk-main > .content-section#app-links,
-        .dashboard-lk-main > .content-section#instruction {
+        .dashboard-lk-main > .content-section#ru-sites {
             padding: 0;
             overflow: hidden;
             background: #f3f5fa;

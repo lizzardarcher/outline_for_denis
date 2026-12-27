@@ -62,6 +62,10 @@ class NoIndexEmbeddableView(TemplateView):
 
 @method_decorator(xframe_options_sameorigin, name='dispatch')
 class InstructionView(NoIndexEmbeddableView):
+    template_name = 'home/instruction.html'
+
+@method_decorator(xframe_options_sameorigin, name='dispatch')
+class RuSitesView(NoIndexEmbeddableView):
     template_name = 'dashboard/includes/rus_no_vpn_instruction.html'
 
 

@@ -114,10 +114,12 @@ def download_app():
 
 
 def help_markup():
+
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton(text='Ссылки на скачивание', url=f'{ALIAS_DOMAIN}/app_links/'))
     markup.add(InlineKeyboardButton(text='Документы сервиса', url=f'{ALIAS_DOMAIN}/documents/'))
     markup.add(InlineKeyboardButton(text='Инструкция', url=f'{ALIAS_DOMAIN}/instruction/'))
+    markup.add(InlineKeyboardButton(text='Российские сайты', url=f'{ALIAS_DOMAIN}/ru-sites/'))
     markup.add(InlineKeyboardButton(text='Договор оферты', url=f'{ALIAS_DOMAIN}/oferta/'))
     markup.add(InlineKeyboardButton(text='Политика конфиденциальности', url=f'{ALIAS_DOMAIN}/policy/'))
     markup.add(btn_back)
