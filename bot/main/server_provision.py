@@ -155,8 +155,8 @@ def _provision_hysteria_role(server: Server, *, log_prefix: str) -> None:
         setup_timeout=900,
         log_fn=_log,
         salamander=True,
+        force=False,
     )
-
 
 
 def _provision_marzban_role(server: Server, role: str, *, log_prefix: str) -> None:

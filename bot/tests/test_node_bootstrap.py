@@ -32,8 +32,10 @@ MIIB
 -----END CERTIFICATE-----
 """
 
+
 class _Country:
-    name_for_app = "NL"
+    name = "NL"
+    name_for_app = "Нидерланды 🇳🇱"
 
 
 class _Server:
@@ -72,7 +74,9 @@ class CeleritySniTests(SimpleTestCase):
         body = build_celerity_node_payload(_Server(), "group-1", "hysteria")
         self.assertEqual(body["sni"], "bing.com")
         self.assertNotIn("domain", body)
-        self.assertNotIn("obfs", body)
+        self.assertEqual(body["portRange"], "443")
+        self.assertTrue(body["useTlsFiles"])
+        self.assertEqual(body["country"], "NL")
 
     def test_role_payload_sends_obfs_with_the_node_and_disables_hopping(self):
         password = new_salamander_password()
@@ -88,29 +92,110 @@ class CeleritySniTests(SimpleTestCase):
         self.assertIn("Group=root", HYSTERIA_PIN_INIT_SCRIPT)
 
 
+_READY_NODE = {
+    "_id": "node-1",
+    "status": "online",
+    "portRange": "443",
+    "obfs": {"type": "salamander", "password": "keep-me"},
+    "aclRules": [f"rule-{i}" for i in range(25)],
+    "acl": {"geosite": "/etc/hysteria/geosite.dat", "type": "inline"},
+    "country": "NL",
+    "flag": "🇳🇱",
+}
+
+
+def _patch_hysteria_install(test):
+    material = {
+        "cert_path": "/etc/hysteria/cert.pem",
+        "key_path": "/etc/hysteria/key.pem",
+        "cert_pem": "CERT",
+        "key_pem": "KEY",
+        "pin": "939277F789BD5591EEE7DE7A45CF3B4E801560050D3F0B8C0330C52445F01FCC",
+    }
+    patches = [
+        patch(
+            "bot.main.celerity_node_bootstrap.find_reference_hysteria_node",
+            return_value=(True, dict(_READY_NODE, ip="203.0.113.9"), ""),
+        ),
+        patch(
+            "bot.main.celerity_node_bootstrap.fetch_reference_tls",
+            return_value=(True, material, ""),
+        ),
+        patch(
+            "bot.main.celerity_node_bootstrap.check_port_443",
+            return_value=(True, ""),
+        ),
+        patch(
+            "bot.main.celerity_node_bootstrap.install_shared_tls",
+            return_value=(True, material["pin"]),
+        ),
+        patch(
+            "bot.main.celerity_node_bootstrap.verify_installed_pin",
+            return_value=(True, material["pin"]),
+        ),
+        patch("bot.main.celerity_node_bootstrap.save_hysteria_tls_meta_to_server"),
+    ]
+    for item in patches:
+        item.start()
+        test.addCleanup(item.stop)
+
+
 class _Api:
     def __init__(self, setups=None):
         self.updated = None
         self.updates = []
         self.setup_called = False
         self.setups = list(setups or [])
+        self.deleted = []
+        self.node = dict(_READY_NODE)
+        self.exists = True
 
     def find_node_id_by_ip(self, ip, node_type):
-        return True, "node-1"
+        if self.exists:
+            return True, "node-1"
+        return False, "missing"
+
+    def create_node(self, body):
+        self.exists = True
+        return True, {"_id": "node-1"}
+
+    def get_node(self, node_id):
+        return True, dict(self.node)
+
+    def delete_node(self, node_id):
+        self.deleted.append(node_id)
+        return True, None
 
     def update_node(self, node_id, data):
         self.updated = (node_id, data)
         self.updates.append(data)
+        stored = {k: v for k, v in data.items() if k != "initScript"}
+        if getattr(self, "drop_obfs", False):
+            stored.pop("obfs", None)
+        self.node.update(stored)
         return True, data
 
     def setup_node(self, node_id, data=None, request_timeout=300):
         self.setup_called = True
         if self.setups:
-            return self.setups.pop(0)
+            result = self.setups.pop(0)
+            if result[0]:
+                self.node["status"] = "online"
+            return result
+        self.node["status"] = "online"
+        return True, {"logs": ["Active: active (running)", "server up and running"]}
+
+    def update_node_config(self, node_id, request_timeout=180):
         return True, {"ok": True}
+
+    def get_node_config(self, node_id, request_timeout=60):
+        return True, "obfs:\n  type: salamander\n"
 
 
 class CelerityActivationTests(SimpleTestCase):
+    def setUp(self):
+        _patch_hysteria_install(self)
+
     @patch("bot.main.celerity_node_bootstrap._celerity_group_id", return_value="g1")
     @patch("bot.main.celerity_node_bootstrap.mark_server_c3_activated")
     @patch(
@@ -119,12 +204,17 @@ class CelerityActivationTests(SimpleTestCase):
     )
     def test_missing_pin_does_not_activate(self, _sync, mark, _group):
         api = _Api()
-        ok, detail = bootstrap_celerity_for_server(_Server(), api=api)
+        api.node["status"] = "offline"
+        with patch(
+            "bot.main.celerity_node_bootstrap.verify_installed_pin",
+            return_value=(False, "deadbeef"),
+        ):
+            ok, detail = bootstrap_celerity_for_server(_Server(), api=api)
         self.assertFalse(ok)
-        self.assertIn("pinSHA256", detail)
-        self.assertEqual(api.updates[0]["sni"], "bing.com")
+        self.assertIn("pin", detail)
         self.assertTrue(api.setup_called)
         mark.assert_not_called()
+        self.assertEqual(api.deleted, [])
 
     @patch("bot.main.celerity_node_bootstrap._celerity_group_id", return_value="g1")
     @patch("bot.main.celerity_node_bootstrap.mark_server_c3_activated")
@@ -133,14 +223,18 @@ class CelerityActivationTests(SimpleTestCase):
         return_value=True,
     )
     def test_pin_sync_activates(self, sync, mark, _group):
-        ok, _detail = bootstrap_celerity_for_server(_Server(), api=_Api())
+        api = _Api()
+        api.node["status"] = "offline"
+        ok, _detail = bootstrap_celerity_for_server(_Server(), api=api)
         self.assertTrue(ok)
-        sync.assert_called_once()
-        self.assertEqual(sync.call_args.kwargs["sni_override"], "bing.com")
+        sync.assert_not_called()
         mark.assert_called_once()
 
 
 class PanelSshInstallTests(SimpleTestCase):
+    def setUp(self):
+        _patch_hysteria_install(self)
+
     def test_old_journal_permission_denied_is_not_a_failure_when_service_is_up(self):
         text = (
             "Active: active (running) since Wed 2026-09-30 08:04:00 UTC\n"
@@ -164,11 +258,11 @@ class PanelSshInstallTests(SimpleTestCase):
     @patch("bot.main.celerity_node_bootstrap.save_hysteria_tls_meta_to_server")
     @patch("bot.main.celerity_node_bootstrap.try_sync_hysteria_tls_meta_after_setup")
     def test_pin_comes_from_panel_setup_not_local_ssh(self, sync, save, mark, _group):
-        pin = "AB" * 32
+        pin = "939277F789BD5591EEE7DE7A45CF3B4E801560050D3F0B8C0330C52445F01FCC"
         api = _Api(setups=[
-            (True, {"logs": ["MARZBAN_NODE_UP"]}),
-            (True, {"logs": [f"HYSTERIA_PIN_SHA256={pin}"]}),
+            (True, {"logs": ["MARZBAN_NODE_UP", "Active: active (running)"]}),
         ])
+        api.node["status"] = "offline"
         ok, detail = bootstrap_celerity_for_server(
             _Server(),
             api=api,
@@ -181,7 +275,7 @@ class PanelSshInstallTests(SimpleTestCase):
         self.assertEqual(save.call_args.kwargs["pin"], pin)
         self.assertEqual(save.call_args.kwargs["sni"], "bing.com")
         mark.assert_called_once()
-        self.assertEqual(api.updates[0]["initScript"], "echo MARZBAN_NODE_UP")
+        self.assertTrue(any(item.get("initScript") == "echo MARZBAN_NODE_UP" for item in api.updates))
 
 
 class _SalamanderApi(_Api):
@@ -189,11 +283,22 @@ class _SalamanderApi(_Api):
         super().__init__()
         self.reads = list(reads)
         self.config_calls = 0
+        self.node["status"] = "offline"
+        self.node.pop("obfs", None)
+        self.drop_obfs = True
+        if reads and isinstance(reads[0], dict) and reads[0].get("obfs"):
+            self.node["obfs"] = reads[0]["obfs"]
 
     def get_node(self, node_id):
-        if not self.reads:
-            return False, "empty"
-        return True, self.reads.pop(0)
+        if self.reads:
+            item = self.reads.pop(0)
+            if isinstance(item, dict):
+                merged = dict(self.node)
+                merged.update(item)
+                if "obfs" in item:
+                    self.node["obfs"] = item["obfs"]
+                return True, merged
+        return True, dict(self.node)
 
     def update_node_config(self, node_id, request_timeout=180):
         self.config_calls += 1
@@ -207,6 +312,9 @@ class _SalamanderApi(_Api):
 
 
 class HysteriaSalamanderTests(SimpleTestCase):
+    def setUp(self):
+        _patch_hysteria_install(self)
+
     def test_existing_password_is_kept(self):
         api = _SalamanderApi([
             {"obfs": {"type": "salamander", "password": "keep-me"}},
@@ -258,7 +366,6 @@ class HysteriaSalamanderTests(SimpleTestCase):
         api = _SalamanderApi([
             {},
             {"obfs": {"type": "salamander", "password": "secret-obfs"}},
-            {"obfs": {"type": "salamander", "password": "secret-obfs"}},
         ])
         ok, detail = bootstrap_celerity_for_server(_Server(), api=api, salamander=True)
         self.assertTrue(ok)
@@ -277,8 +384,13 @@ class HysteriaSalamanderTests(SimpleTestCase):
         return_value=(True, "форма панели приняла obfs"),
     )
     def test_panel_form_saves_obfs_when_api_drops_it(self, form, _sync, mark, _group):
-        saved = {"obfs": {"type": "salamander", "password": "secret-obfs"}}
-        api = _SalamanderApi([{}, {}, saved, saved])
+        api = _SalamanderApi([{}, {}])
+
+        def _form_saved(node_id, payload, password):
+            api.node["obfs"] = {"type": "salamander", "password": "secret-obfs"}
+            return True, "форма панели приняла obfs"
+
+        form.side_effect = _form_saved
         notes = []
         ok, detail = bootstrap_celerity_for_server(
             _Server(),
@@ -295,8 +407,7 @@ class HysteriaSalamanderTests(SimpleTestCase):
         self.assertNotIn("secret-obfs", " ".join(notes))
         mark.assert_called_once()
         story = "\n".join(notes)
-        self.assertLess(story.index("Шаг 2."), story.index("Шаг 3."))
-        self.assertLess(story.index("Шаг 3."), story.index("Шаг 5."))
+        self.assertLess(story.index("Шаг 3."), story.index("Шаг 7."))
 
     @patch("bot.main.celerity_node_bootstrap._celerity_group_id", return_value="g1")
     @patch("bot.main.celerity_node_bootstrap.mark_server_c3_activated")
@@ -314,7 +425,6 @@ class HysteriaSalamanderTests(SimpleTestCase):
         self.assertIn("Salamander", detail)
         self.assertNotIn("keep-me", detail)
         mark.assert_not_called()
-        self.assertEqual(api.updates[0].get("obfs"), None)
         self.assertTrue(any(item.get("portRange") == "443" for item in api.updates))
 
     @patch("bot.main.celerity_node_bootstrap._celerity_group_id", return_value="g1")
@@ -401,6 +511,19 @@ class PanelFormTests(SimpleTestCase):
         ))
         self.assertNotIn("ssh.password", fields)
         self.assertNotIn("ssh-secret", fields.values())
+        acl_fields = obfs_form_fields(
+            {
+                "name": "DE-1",
+                "groups": ["group-1"],
+                "acl": {"geosite": "/etc/hysteria/geosite.dat"},
+                "aclRules": ["reject(geoip:cn)", "direct(all)"],
+            },
+            "obfs-secret",
+        )
+        acl_map = dict(acl_fields)
+        self.assertEqual(acl_map["acl.geosite"], "/etc/hysteria/geosite.dat")
+        self.assertIn("reject(geoip:cn)", acl_map["acl.inlineRules"])
+        self.assertEqual(acl_map["portRange"], "443")
 
     @override_settings(
         C3CELERYTY_API_ENDPOINT="https://panel.example/api",

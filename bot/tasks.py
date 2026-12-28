@@ -232,7 +232,9 @@ def init_celerity_servers():
         bootstrap_celerity_for_server(
             server,
             log_fn=_log,
+            force=False,
         )
+
 
 
 @shared_task

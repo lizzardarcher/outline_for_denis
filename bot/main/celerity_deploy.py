@@ -49,9 +49,11 @@ if __name__ == "__main__":
 from bot.main import django_orm  # noqa: E402  # django.setup() при импорте
 
 from bot.main.CelerityAPI import CelerityAPI  # noqa: E402
+from bot.main.celerity_node_bootstrap import bootstrap_celerity_for_server  # noqa: E402
 from bot.main.hysteria_tls_meta import try_sync_hysteria_tls_meta_after_setup  # noqa: E402
 from bot.models import Server  # noqa: E402
 from django.conf import settings  # noqa: E402
+
 
 # --- Группа серверов в панели (как test_celerity_api.py) ---
 CELERITY_SERVER_GROUP_NAME = "Марвел"
@@ -559,6 +561,11 @@ def main() -> None:
         metavar="SEC",
         help="HTTP timeout для POST /setup",
     )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Переустановить ноду, даже если она уже есть в панели и online.",
+    )
     user_grp = parser.add_mutually_exclusive_group()
     user_grp.add_argument(
         "--celerity-create-user",
@@ -625,27 +632,34 @@ def main() -> None:
         )
 
     if args.provision:
-        group_id: Optional[str] = None
-        if not args.dry_run:
-            group_id = _resolve_celerity_group_id(api)
-        else:
-            _log(
-                "DRY-RUN: была бы загрузка группы (GET /groups); фаза 1 — POST /nodes только там, "
-                "где ноды ещё нет"
+        ok_n = skip_n = fail_n = 0
+        for server in servers:
+            ip = (server.ip_address or "").strip()
+            if not ip:
+                _log(f"SKIP (нет IP): {_server_label(server)}")
+                skip_n += 1
+                continue
+            if args.dry_run:
+                _log(f"DRY-RUN provision: {_server_label(server)}{_dry_run_flag_suffix(server)}")
+                ok_n += 1
+                continue
+            _log(f"PROVISION: {_server_label(server)} force={args.force}")
+            ok, detail = bootstrap_celerity_for_server(
+                server,
+                api=api,
+                node_type=args.node_type,
+                setup_timeout=args.timeout,
+                force=args.force,
+                log_fn=lambda level, msg: _log(f"[{level}] {msg}"),
             )
-        ok_n, skip_n, fail_create_n, fail_setup_n = _run_provision_two_phase(
-            api,
-            servers,
-            group_id,
-            args.node_type,
-            args.timeout,
-            args.dry_run,
-        )
-        _log(
-            f"Итого: ok_setup={ok_n} skip={skip_n} "
-            f"fail_create={fail_create_n} fail_setup={fail_setup_n}"
-        )
-        sys.exit(1 if (fail_create_n or fail_setup_n) else 0)
+            if ok:
+                ok_n += 1
+                _log(f"OK: {_server_label(server)} — {detail}")
+            else:
+                fail_n += 1
+                _log(f"FAIL: {_server_label(server)} — {detail}")
+        _log(f"Итого: ok={ok_n} skip={skip_n} fail={fail_n}")
+        sys.exit(1 if fail_n else 0)
 
     ok_n = skip_n = fail_n = 0
 
@@ -673,16 +687,20 @@ def main() -> None:
             ok_n += 1
             continue
 
-        _log(f"SETUP (до {args.timeout}s): node_id={node_id!r} {_server_label(server)}")
-        ok_setup, data = api.setup_node(node_id, request_timeout=args.timeout)
+        _log(f"SETUP: {_server_label(server)} force={args.force}")
+        ok_setup, detail = bootstrap_celerity_for_server(
+            server,
+            api=api,
+            node_type=args.node_type,
+            setup_timeout=args.timeout,
+            force=args.force,
+            log_fn=lambda level, msg: _log(f"[{level}] {msg}"),
+        )
         if ok_setup:
-            _log(f"OK: {_server_label(server)}")
-            if isinstance(data, dict) and data.get("logs"):
-                print(json.dumps(data, indent=2, ensure_ascii=False, default=str)[:4000])
-            _mark_server_c3_done(server)
+            _log(f"OK: {_server_label(server)} — {detail}")
             ok_n += 1
         else:
-            _log(f"FAIL setup: {_server_label(server)} — {data!r}")
+            _log(f"FAIL setup: {_server_label(server)} — {detail}")
             fail_n += 1
 
     _log(f"Итого: ok={ok_n} skip={skip_n} fail={fail_n}")

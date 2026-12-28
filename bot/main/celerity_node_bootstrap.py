@@ -21,6 +21,22 @@ from bot.main.hysteria_tls_meta import (
     save_hysteria_tls_meta_to_server,
     try_sync_hysteria_tls_meta_after_setup,
 )
+
+
+from bot.main.hysteria_node_setup import (
+    EXPECTED_ACL_RULE_COUNT,
+    EXPECTED_HYSTERIA_PIN,
+    acl_rules_of,
+    acl_settings_of,
+    check_port_443,
+    country_iso_for_server,
+    fetch_reference_tls,
+    find_reference_hysteria_node,
+    install_shared_tls,
+    node_document,
+    node_is_online,
+    verify_installed_pin,
+)
 from bot.main.node_firewall import hysteria_service_root_snippet
 from bot.models import Server
 
@@ -140,12 +156,16 @@ def build_celerity_node_payload(
     if dom:
         body["domain"] = dom
     body["sni"] = resolve_celerity_node_sni()
+    body["port"] = 443
+    body["portRange"] = "443"
+    body["subscriptionVariants"] = "tls"
+    body["useTlsFiles"] = True
+    country = country_iso_for_server(server)
+    if country:
+        body["country"] = country
     if obfs_password:
-        # Документация ноды: obfs { type, password } в том же теле, что и нода.
-        # Диапазон без дефиса: скрипт прыжков панели тогда пустой и не зовёт iptables.
+        # POST /nodes поле obfs может отбросить. Тогда его допишет save_hysteria_salamander.
         body["obfs"] = {"type": "salamander", "password": obfs_password}
-        body["portRange"] = "443"
-        body["subscriptionVariants"] = "tls"
     return body
 
 
@@ -377,6 +397,16 @@ def _push_node_config(api: CelerityAPI, node_id: str, emit: Callable[[str, str],
     return False, last
 
 
+def _acl_snapshot(payload: Any) -> Tuple[list, str]:
+    doc = _node_document(payload)
+    geosite = str(acl_settings_of(doc).get("geosite") or "")
+    return acl_rules_of(doc), geosite
+
+
+def _acl_unchanged(before: Any, after: Any) -> bool:
+    return _acl_snapshot(before) == _acl_snapshot(after)
+
+
 def save_hysteria_salamander(
     api: CelerityAPI,
     node_id: str,
@@ -431,7 +461,18 @@ def save_hysteria_salamander(
     if not ok_form:
         emit("ERROR", form_detail)
         return False, form_detail
+    # Форма сама кэш не обещает сбросить так же, как POST /nodes. PUT country это делает.
+    country = str(_node_document(node).get("country") or "")
+    if country:
+        api.update_node(node_id, {"country": country})
     ok_check, node_after = api.get_node(node_id)
+    if ok_check and not _acl_unchanged(node, node_after):
+        detail = (
+            "Форма панели сохранила обфускацию, но список ACL изменился. "
+            "Ноду в выдачу не включаю."
+        )
+        emit("ERROR", detail)
+        return False, detail
     if not (ok_check and _node_obfs_password(node_after)):
         detail = (
             "Форма панели ответила без ошибки, но при повторном чтении обфускации нет. "
@@ -515,6 +556,99 @@ def ensure_hysteria_salamander(
     return confirm_hysteria_salamander_pushed(api, node_id, emit)
 
 
+def _rollback_created_node(api, node_id: str, created: bool, emit) -> None:
+    """Удаляет только ноду, созданную в этом запуске. Чужие ноды не трогает."""
+    if not created or not node_id:
+        return
+    ok, detail = api.delete_node(node_id)
+    if ok:
+        emit("INFO", "Установка не удалась. Нода, созданная в этом запуске, удалена из панели.")
+        return
+    disable = getattr(api, "disable_node", None)
+    if callable(disable):
+        disabled, disable_detail = disable(node_id)
+        if disabled:
+            emit("INFO", "Удалить новую ноду не удалось, она помечена неактивной.")
+            return
+        emit("ERROR", f"Новую ноду не удалось ни удалить, ни выключить: {disable_detail!r}"[:500])
+        return
+    emit("ERROR", f"Новую ноду не удалось удалить: {detail!r}"[:500])
+
+
+def _apply_reference_acl(api, node_id: str, reference: dict, emit) -> Tuple[bool, str]:
+    rules = acl_rules_of(reference)
+    acl = dict(acl_settings_of(reference))
+    if len(rules) != EXPECTED_ACL_RULE_COUNT:
+        detail = f"У эталона ACL из {len(rules)} правил, нужно {EXPECTED_ACL_RULE_COUNT}."
+        emit("ERROR", detail)
+        return False, detail
+    ok, err = api.update_node(node_id, {"acl": acl, "aclRules": rules})
+    if not ok:
+        detail = f"Не удалось записать ACL эталона: {err!r}"[:500]
+        emit("ERROR", detail)
+        return False, detail
+    ok_get, payload = api.get_node(node_id)
+    saved = acl_rules_of(node_document(payload) if ok_get else {})
+    saved_geo = str(acl_settings_of(node_document(payload) if ok_get else {}).get("geosite") or "")
+    want_geo = str(acl.get("geosite") or "")
+    if saved != rules or saved_geo != want_geo:
+        detail = "После записи ACL на ноде не совпал с эталоном."
+        emit("ERROR", detail)
+        return False, detail
+    emit("INFO", f"ACL записан: {EXPECTED_ACL_RULE_COUNT} правил, как на эталонной ноде.")
+    return True, ""
+
+
+def _apply_country_and_flag(api, node_id: str, server: Server, emit) -> Tuple[bool, str]:
+    country = country_iso_for_server(server)
+    flag = _flag_emoji_for_server(server)
+    if not country or not flag:
+        detail = "У сервера нет страны или флага. Заполните страну в карточке и запустите снова."
+        emit("ERROR", detail)
+        return False, detail
+    ok, err = api.update_node(node_id, {"country": country, "flag": flag})
+    if not ok:
+        detail = f"Не удалось записать страну и флаг: {err!r}"[:500]
+        emit("ERROR", detail)
+        return False, detail
+    ok_get, payload = api.get_node(node_id)
+    doc = node_document(payload) if ok_get else {}
+    if str(doc.get("flag") or "") != flag:
+        password = _node_obfs_password(doc)
+        if not password:
+            detail = "Флаг не записался, и у ноды ещё нет пароля obfs для формы панели."
+            emit("ERROR", detail)
+            return False, detail
+        before = doc
+        doc = dict(doc)
+        doc["flag"] = flag
+        doc["country"] = country
+        ok_form, form_detail = save_node_obfs_via_panel(node_id, doc, password)
+        if not ok_form:
+            emit("ERROR", form_detail)
+            return False, form_detail
+        api.update_node(node_id, {"country": country})
+        ok_get, payload = api.get_node(node_id)
+        doc = node_document(payload) if ok_get else {}
+        if not _acl_unchanged(before, doc):
+            detail = "Запись флага через форму сбросила ACL. Ноду не активирую."
+            emit("ERROR", detail)
+            return False, detail
+    if str(doc.get("country") or "").upper() != country or str(doc.get("flag") or "") != flag:
+        detail = "После записи в карточке ноды нет country или flag."
+        emit("ERROR", detail)
+        return False, detail
+    emit("INFO", f"В карточке ноды записаны country={country} и флаг.")
+    return True, ""
+
+
+def _node_ready_snapshot(api, node_id: str) -> Tuple[bool, dict, str]:
+    ok, payload = api.get_node(node_id)
+    if not ok:
+        return False, {}, f"Не удалось прочитать ноду: {payload!r}"[:400]
+    return True, node_document(payload), ""
+
+
 def bootstrap_celerity_for_server(
     server: Server,
     *,
@@ -524,252 +658,218 @@ def bootstrap_celerity_for_server(
     log_fn: Optional[Callable[[str, str], None]] = None,
     init_script: Optional[str] = None,
     setup_body: Optional[dict] = None,
-    salamander: bool = False,
+    salamander: bool = True,
+    force: bool = False,
 ) -> Tuple[bool, str]:
     """
-    provision + setup для одного Server. При успехе — is_c3celeryty_activated=True.
-
-    salamander=True только для новой ноды с ролью Hysteria2. Обфускация пишется
-    в карточку до установки, галка ставится после проверки собранного конфига.
-    Старым серверам флаг не передаётся.
-
-    log_fn(level, message) — опционально (например для Logging в БД).
+    Создаёт и настраивает Hysteria2-ноду как уже рабочие: общий сертификат,
+    Salamander, порт 443, ACL эталона. Online-ноду без force не трогает.
     """
     def _emit(level: str, msg: str) -> None:
         if log_fn:
             log_fn(level, msg)
 
+    def _fail(detail: str, created: bool, node_id: str) -> Tuple[bool, str]:
+        _emit("ERROR", detail[:1500])
+        _rollback_created_node(api, node_id, created, _emit)
+        return False, detail
+
     ip = (server.ip_address or "").strip()
     if not ip:
-        detail = (
-            "У сервера не указан IP. Впишите адрес в карточке сервера и запустите инициализацию снова."
-            if salamander
-            else "Пустой ip_address"
-        )
+        detail = "У сервера не указан IP. Впишите адрес в карточке сервера и запустите инициализацию снова."
         _emit("ERROR", detail)
         return False, detail
 
     if django_ssh_looks_weak(server):
-        if salamander:
-            detail = (
-                "Пароль SSH у этого сервера пустой или стоит заглушка. "
-                "Панель заходит на сервер по этому паролю, без него Hysteria не установится. "
-                "Впишите настоящий пароль root в карточке сервера и запустите инициализацию снова."
-            )
-            _emit("ERROR", detail)
-            return False, detail
-        _emit("WARNING", "пустой или заглушечный SSH password")
-        return False, "Пустой или заглушечный SSH password"
+        detail = (
+            "Пароль SSH у этого сервера пустой или стоит заглушка. "
+            "Панель заходит на сервер по этому паролю, без него Hysteria не установится. "
+            "Впишите настоящий пароль root в карточке сервера и запустите инициализацию снова."
+        )
+        _emit("ERROR", detail)
+        return False, detail
 
     api = api or CelerityAPI()
+    created = False
+    node_id = ""
 
     try:
         group_id = _celerity_group_id(api)
     except RuntimeError as e:
-        detail = str(e)
-        if salamander:
-            detail = (
-                f"{detail} "
-                "Проверьте ключ API панели и имя группы серверов в настройках, затем запустите инициализацию снова."
-            )
+        detail = (
+            f"{e} "
+            "Проверьте ключ API панели и имя группы серверов в настройках, затем запустите инициализацию снова."
+        )
         _emit("ERROR", detail)
         return False, detail
 
-    if salamander:
-        _emit("INFO", f"Шаг 1. Ищу в панели сервер {ip}.")
-    ok_find, node_id = api.find_node_id_by_ip(ip, node_type)
-    obfs_password = ""
-    if salamander and not ok_find:
-        obfs_password = new_salamander_password()
-    if not ok_find:
-        if salamander:
-            _emit(
-                "INFO",
-                "В панели такой ноды нет. Создаю её одним запросом: карточка, "
-                "обфускация Salamander и пароль из 16 символов. Пароль в лог не пишу. "
-                "Прыжки портов не включаю, нода будет только на 443.",
+    _emit("INFO", f"Шаг 1. Ищу в панели сервер {ip}.")
+    ok_find, found_id = api.find_node_id_by_ip(ip, node_type)
+    if ok_find:
+        node_id = found_id
+        ok_doc, doc, doc_err = _node_ready_snapshot(api, node_id)
+        if not ok_doc:
+            return _fail(doc_err, False, "")
+        if node_is_online(doc) and not force:
+            detail = (
+                "Нода с этим IP уже есть в панели и online. "
+                "Повторно setup не запускаю, obfs, порты и сертификат не меняю."
             )
-        else:
-            _emit("DEBUG", "POST /nodes (создание ноды)")
+            _emit("INFO", detail)
+            return True, detail
+
+    ok_ref, reference, ref_err = find_reference_hysteria_node(api, ip)
+    if not ok_ref:
+        _emit("ERROR", ref_err)
+        return False, ref_err
+    _emit("INFO", "Шаг 2. Беру общий сертификат и ACL с эталонной online-ноды.")
+    ok_tls, material, tls_err = fetch_reference_tls(api, reference)
+    if not ok_tls:
+        _emit("ERROR", tls_err)
+        return False, tls_err
+
+    obfs_password = ""
+    if not ok_find:
+        obfs_password = new_salamander_password()
+        _emit(
+            "INFO",
+            "В панели такой ноды нет. Создаю карточку: порт 443, без прыжков портов. "
+            "Пароль обфускации в лог не пишу.",
+        )
         ok_c, nid, err_c = create_celerity_node_or_find(
             api, server, group_id, node_type, ip, obfs_password=obfs_password
         )
         if not ok_c:
-            detail = f"create_node: {err_c!r}"
-            if salamander:
-                detail = (
-                    f"Не удалось создать ноду в панели: {err_c!r}. "
-                    "Проверьте, что панель отвечает и у API-ключа есть право создавать ноды. "
-                    "Затем запустите инициализацию снова."
-                )
+            detail = (
+                f"Не удалось создать ноду в панели: {err_c!r}. "
+                "Проверьте, что панель отвечает и у API-ключа есть право создавать ноды."
+            )
             _emit("ERROR", detail)
             return False, detail
         node_id = nid
-        if salamander:
-            _emit("INFO", "Карточка ноды создана.")
-    elif salamander:
-        _emit("INFO", "Нода с этим адресом уже есть. Буду настраивать её, новую не создаю.")
+        created = True
+        _emit("INFO", "Карточка ноды создана.")
     else:
-        _emit("DEBUG", f"нода уже в панели node_id={node_id!r}")
+        _emit("INFO", "Нода с этим адресом уже есть и не online. Настраиваю её, новую не создаю.")
 
-    if salamander:
-        _emit(
-            "INFO",
-            "Шаг 2. Включаю обфускацию Salamander до установки Hysteria. "
-            "Пароль в лог не пишу. Если он уже был задан, оставляю его как есть.",
-        )
-        ok_obfs, obfs_detail = save_hysteria_salamander(
-            api, node_id, _emit, password=obfs_password
-        )
-        if not ok_obfs:
-            return False, obfs_detail
+    _emit("INFO", "Шаг 3. Включаю Salamander до установки. Уже заданный пароль не меняю.")
+    ok_obfs, obfs_detail = save_hysteria_salamander(
+        api, node_id, _emit, password=obfs_password
+    )
+    if not ok_obfs:
+        return _fail(obfs_detail, created, node_id)
+
+    ok_place, place_err = _apply_country_and_flag(api, node_id, server, _emit)
+    if not ok_place:
+        return _fail(place_err, created, node_id)
+
+    ok_acl, acl_err = _apply_reference_acl(api, node_id, reference, _emit)
+    if not ok_acl:
+        return _fail(acl_err, created, node_id)
 
     sni = resolve_celerity_node_sni()
-    if salamander:
-        if remember_hysteria_sni(server, sni, _emit):
-            _emit("INFO", f"В карточку сервера записан Hysteria TLS SNI: {sni}.")
-    node_update: dict = {"sni": sni}
-    if salamander:
-        # Пустой диапазон панель подменяет на 20000-50000 и снова зовёт iptables.
-        # «443» без дефиса скрипт прыжков пропускает.
-        node_update["portRange"] = "443"
-        node_update["subscriptionVariants"] = "tls"
+    remember_hysteria_sni(server, sni, _emit)
+    node_update = {
+        "sni": sni,
+        "port": 443,
+        "portRange": "443",
+        "subscriptionVariants": "tls",
+        "useTlsFiles": True,
+        "domain": "",
+    }
     if init_script:
         node_update["initScript"] = init_script
-        if salamander:
-            _emit("INFO", "К установке приложен скрипт файрвола: панель выполнит его на сервере.")
-        else:
-            _emit("DEBUG", "initScript будет выполнен при setup")
-    ok_sni, err_sni = api.update_node(node_id, node_update)
-    if not ok_sni:
-        detail = f"PUT sni={sni}: {err_sni!r}"
-        if salamander:
-            detail = (
-                f"Не удалось записать адрес маскировки и скрипт установки: {err_sni!r}. "
-                "Обфускация в карточке уже сохранена. Проверьте, что панель доступна, и запустите инициализацию снова."
-            )
-        _emit("ERROR", detail)
-        return False, detail
-    if not salamander:
-        _emit("DEBUG", f"Hysteria TLS SNI={sni}")
+        _emit("INFO", "К установке приложен скрипт файрвола.")
+    ok_put, err_put = api.update_node(node_id, node_update)
+    if not ok_put:
+        return _fail(f"Не удалось записать SNI, порт и useTlsFiles: {err_put!r}", created, node_id)
 
-    if salamander:
-        _emit(
-            "INFO",
-            "Шаг 3. Ставлю Hysteria на сервер по SSH. Обычно это занимает несколько минут, "
-            "страницу админки можно не обновлять.",
-        )
-    else:
-        _emit("DEBUG", f"POST setup node_id={node_id!r} (timeout {setup_timeout}s)")
-    ok_setup, data = api.setup_node(
-        node_id,
-        data=setup_body,
-        request_timeout=setup_timeout,
-    )
+    _emit("INFO", "Шаг 4. Проверяю, кто слушает TCP и UDP 443.")
+    ok_port, port_err = check_port_443(api, node_id)
+    if not ok_port:
+        return _fail(port_err, created, node_id)
+
+    _emit("INFO", "Шаг 5. Кладу общий сертификат на ноду до установки и ограничиваю journald.")
+    ok_cert, cert_err = install_shared_tls(api, node_id, material)
+    if not ok_cert:
+        return _fail(cert_err, created, node_id)
+
+    body = dict(setup_body or {})
+    body["installHysteria"] = True if setup_body is None else body.get("installHysteria", True)
+    body["setupPortHopping"] = False
+    body["restartService"] = True if setup_body is None else body.get("restartService", True)
+    if setup_body is None:
+        body = {
+            "installHysteria": True,
+            "setupPortHopping": False,
+            "restartService": True,
+        }
+    _emit("INFO", "Шаг 6. Ставлю Hysteria. Прыжки портов выключены, SNI bing.com.")
+    ok_setup, data = api.setup_node(node_id, data=body, request_timeout=setup_timeout)
     logs_text = flatten_setup_logs(data)
     marzban_up = "MARZBAN_NODE_UP" in logs_text
-    service_is_up = "Active: active (running)" in logs_text or "server up and running" in logs_text
-    key_denied = (
-        salamander
-        and not service_is_up
-        and "key.pem" in logs_text
-        and "permission denied" in logs_text.lower()
+    if not ok_setup and not _hysteria_setup_reached(logs_text):
+        failed = (
+            "Установка Hysteria не завершилась. "
+            f"Журнал панели: {str(data)[:800]}"
+        )
+        if marzban_up:
+            failed = "MARZBAN_NODE_UP " + failed
+        return _fail(failed, created, node_id)
+
+    # Setup мог перезаписать сертификат. Возвращаем общий и проверяем pin.
+    ok_cert, cert_err = install_shared_tls(api, node_id, material)
+    if not ok_cert:
+        return _fail(cert_err, created, node_id)
+    api.setup_node(
+        node_id,
+        data={"installHysteria": False, "setupPortHopping": False, "restartService": True},
+        request_timeout=180,
     )
-    if not ok_setup and not (salamander and (_hysteria_setup_reached(logs_text) or key_denied)):
-        failed = f"setup_node: {data!r}"
-        if marzban_up:
-            failed = "MARZBAN_NODE_UP " + failed
-        if salamander:
-            failed = (
-                "Установка Hysteria не завершилась. "
-                "Чаще всего панель не смогла зайти на сервер по SSH или сервер ещё занят прошлой установкой. "
-                "Проверьте пароль SSH и что порт 22 открыт. "
-                "Если в панели у ноды написано, что она занята, подождите пару минут и запустите инициализацию снова. "
-                f"Журнал панели: {failed[:800]}"
-            )
-        _emit("ERROR", failed[:1500])
-        return False, failed
-    if salamander and key_denied:
-        _emit(
-            "INFO",
-            "Hysteria установлен, но служба сразу упала: она запущена от пользователя hysteria "
-            "и не может прочитать ключ. Это не обрыв установки. "
-            "Дальше перевожу службу на root и запускаю её снова.",
+    ok_pin, pin_or_err = verify_installed_pin(api, node_id, material["cert_path"])
+    if not ok_pin:
+        return _fail(
+            "Нода не отдаёт общий pin сертификата. В выдачу её не включаю.",
+            created,
+            node_id,
         )
+    try:
+        save_hysteria_tls_meta_to_server(server, pin=pin_or_err, sni=sni)
+    except Exception as exc:
+        return _fail(f"Pin совпал, но в карточку сервера не записался: {exc}", created, node_id)
 
-    pin = _save_pin_from_logs(server, data, sni, _emit)
-    if salamander:
-        _emit(
-            "INFO",
-            "Шаг 4. Служба Hysteria переводится на root, ключу открывается чтение, "
-            "снимается отпечаток сертификата и он записывается в карточку сервера вместе с SNI.",
-        )
-    fixed_pin, restart_failed = _pull_pin_via_panel_setup(api, node_id, server, sni, _emit)
-    if fixed_pin:
-        pin = fixed_pin
-    if pin and not salamander:
-        _emit("INFO", f"hysteria TLS meta: pin={pin[:8]}… sni={sni}")
-    if pin and salamander:
-        _emit("INFO", "Отпечаток сертификата сохранён. Клиент сможет проверить этот сервер.")
-    if restart_failed:
-        failed = "hysteria-server не online: нет прав на /etc/hysteria/key.pem"
-        if marzban_up:
-            failed = "MARZBAN_NODE_UP " + failed
-        if salamander:
-            failed = (
-                "Hysteria установлен. SNI уже в карточке сервера, отпечаток тоже, если сертификат удалось прочитать. "
-                "Служба при этом не поднялась: ключ /etc/hysteria/key.pem ей не доступен. "
-                "На сервере должен появиться файл /etc/systemd/system/hysteria-server.service.d/zz-root.conf "
-                "с User=root и Group=root. Выполните systemctl daemon-reload и systemctl restart hysteria-server. "
-                "Если служба стала active, снимите галку Celerity и запустите инициализацию снова: "
-                "обфускация и отпечаток допишутся в карточку."
-            )
-            _emit("ERROR", failed)
-        return False, failed
-    if not pin:
-        synced = try_sync_hysteria_tls_meta_after_setup(
-            server,
-            log_fn=_emit,
-            sni_override=sni,
-            attempts=1 if init_script else 4,
-        )
-        if not synced:
-            failed = "setup прошёл, но pinSHA256 не снят с /etc/hysteria/cert.pem"
-            if marzban_up:
-                failed = "MARZBAN_NODE_UP " + failed
-            if salamander:
-                failed += (
-                    ". Установка дошла до конца, но отпечаток сертификата прочитать не удалось, "
-                    "без него клиент не проверит сервер. "
-                    "Откройте ноду в Celerity и нажмите «Настроить сервер». "
-                    "Если в журнале снова нет отпечатка, проверьте, что Hysteria установлен "
-                    "и на сервере есть файл /etc/hysteria/cert.pem. "
-                    "Затем снимите галку Celerity и запустите инициализацию снова."
-                )
-                _emit("ERROR", failed[:1500])
-            return False, failed
+    _emit("INFO", "Шаг 7. Отправляю конфиг и проверяю Salamander.")
+    ok_pushed, pushed_detail = confirm_hysteria_salamander_pushed(api, node_id, _emit)
+    if not ok_pushed:
+        return _fail(pushed_detail, created, node_id)
 
-    if salamander:
-        _emit(
-            "INFO",
-            "Шаг 5. Отправляю конфиг на сервер и проверяю, что в нём есть обфускация Salamander.",
-        )
-        ok_pushed, pushed_detail = confirm_hysteria_salamander_pushed(api, node_id, _emit)
-        if not ok_pushed:
-            return False, pushed_detail
+    ok_doc, doc, doc_err = _node_ready_snapshot(api, node_id)
+    if not ok_doc:
+        return _fail(doc_err, created, node_id)
+    problems = []
+    if not node_is_online(doc):
+        problems.append("нода не online")
+    if str(doc.get("portRange") or "") != "443":
+        problems.append("portRange не 443")
+    if not _node_obfs_password(doc):
+        problems.append("нет obfs salamander")
+    if len(acl_rules_of(doc)) != EXPECTED_ACL_RULE_COUNT:
+        problems.append("ACL не из 25 правил")
+    if str(doc.get("country") or "").upper() != country_iso_for_server(server):
+        problems.append("country пустой")
+    if str(doc.get("flag") or "") != _flag_emoji_for_server(server):
+        problems.append("flag пустой")
+    if problems:
+        return _fail("Проверка после установки не прошла: " + ", ".join(problems), created, node_id)
 
     mark_server_c3_activated(server)
-    detail = "MARZBAN_NODE_UP " if marzban_up else ""
-    if isinstance(data, dict) and data.get("logs"):
-        detail += json.dumps(data, ensure_ascii=False, default=str)[:1500]
-    if salamander:
-        done = (
-            "Готово. Обфускация Salamander включена, сервер отмечен как настроенный и его можно выдавать клиентам."
-        )
-        _emit("INFO", done)
-        return True, (detail + " " + done).strip()
-    _emit("INFO", "setup OK, pinSHA256 сохранён, is_c3celeryty_activated=True")
-    return True, detail or "OK"
+    done = (
+        "Готово. Нода online, pin совпадает с общим сертификатом, "
+        "Salamander включён, portRange 443, ACL и страна записаны."
+    )
+    _emit("INFO", done)
+    detail = ("MARZBAN_NODE_UP " if marzban_up else "") + done
+    return True, detail
 
 
 def run_setup_init_script(

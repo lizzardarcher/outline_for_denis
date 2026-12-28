@@ -52,6 +52,7 @@ def _node_document(payload: Any) -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
+
 def obfs_form_fields(payload: Any, obfs_password: str) -> List[Tuple[str, str]]:
     """Поля формы редактирования. Пустой пароль SSH не отправляем: панель затрёт его."""
     doc = _node_document(payload)
@@ -62,7 +63,7 @@ def obfs_form_fields(payload: Any, obfs_password: str) -> List[Tuple[str, str]]:
         ("domain", str(doc.get("domain") or "")),
         ("sni", str(doc.get("sni") or "")),
         ("port", str(doc.get("port") or 443)),
-        ("portRange", str(doc.get("portRange") or "20000-50000")),
+        ("portRange", str(doc.get("portRange") or "443")),
         ("statsPort", str(doc.get("statsPort") or 9999)),
         ("rankingCoefficient", str(doc.get("rankingCoefficient") if doc.get("rankingCoefficient") is not None else 1)),
         ("country", str(doc.get("country") or "")),
@@ -73,7 +74,18 @@ def obfs_form_fields(payload: Any, obfs_password: str) -> List[Tuple[str, str]]:
         ("active", "on"),
         ("obfs.type", "salamander"),
         ("obfs.password", obfs_password),
+        ("useTlsFiles", "on"),
+        ("subscriptionVariants", str(doc.get("subscriptionVariants") or "tls")),
     ]
+    acl = doc.get("acl") if isinstance(doc.get("acl"), dict) else {}
+    rules = doc.get("aclRules") if isinstance(doc.get("aclRules"), list) else []
+    fields.append(("acl.enabled", "on"))
+    fields.append(("acl.type", str(acl.get("type") or "inline")))
+    fields.append(("acl.inlineRules", "\n".join(str(item).strip() for item in rules if str(item).strip())))
+    fields.append(("acl.file", str(acl.get("file") or "")))
+    fields.append(("acl.geoip", str(acl.get("geoip") or "")))
+    fields.append(("acl.geosite", str(acl.get("geosite") or "")))
+    fields.append(("acl.geoUpdateInterval", str(acl.get("geoUpdateInterval") or "")))
     init_script = doc.get("initScript")
     if isinstance(init_script, str) and init_script.strip():
         fields.append(("initScript", init_script))

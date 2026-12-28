@@ -197,6 +197,12 @@ class CelerityAPI:
         return self._make_request("DELETE", f"/nodes/{nid}")
 
 
+    def disable_node(self, node_id: str):
+        """POST /nodes/:id/disable — убрать ноду из подписки, сервис не останавливает."""
+        nid = quote(str(node_id), safe="")
+        return self._make_request("POST", f"/nodes/{nid}/disable")
+
+
     def update_node(self, node_id: str, data: dict):
         """
         PUT /nodes/:id — частичное обновление (панель применяет только переданные поля).
