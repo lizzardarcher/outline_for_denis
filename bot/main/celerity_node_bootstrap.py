@@ -30,8 +30,11 @@ from bot.main.hysteria_node_setup import (
     acl_settings_of,
     check_port_443,
     country_iso_for_server,
+
+    fetch_reference_geo_files,
     fetch_reference_tls,
     find_reference_hysteria_node,
+    install_geo_files,
     install_shared_tls,
     node_document,
     node_is_online,
@@ -390,7 +393,13 @@ def _push_node_config(api: CelerityAPI, node_id: str, emit: Callable[[str, str],
         ok_cfg, err_cfg = api.update_node_config(node_id)
         if ok_cfg:
             return True, ""
-        last = f"Не удалось отправить конфиг на сервер: {err_cfg!r}"[:1500]
+        last = f"Не удалось отправить конфиг на сервер: {err_cfg!r}"[:1200]
+        ok_node, node_payload = api.get_node(node_id)
+        last_error = ""
+        if ok_node:
+            last_error = str(node_document(node_payload).get("lastError") or "").strip()
+        if last_error:
+            last = (last + f" Панель: {last_error}")[:1500]
         emit("DEBUG", f"{last}. Попытка {attempt} из 3.")
         if attempt < 3:
             time.sleep(5)
@@ -727,6 +736,10 @@ def bootstrap_celerity_for_server(
     if not ok_tls:
         _emit("ERROR", tls_err)
         return False, tls_err
+    ok_geo, geo_files, geo_err = fetch_reference_geo_files(reference)
+    if not ok_geo:
+        _emit("ERROR", geo_err)
+        return False, geo_err
 
     obfs_password = ""
     if not ok_find:
@@ -789,10 +802,21 @@ def bootstrap_celerity_for_server(
     if not ok_port:
         return _fail(port_err, created, node_id)
 
-    _emit("INFO", "Шаг 5. Кладу общий сертификат на ноду до установки и ограничиваю journald.")
+    _emit("INFO", "Шаг 5. Кладу общий сертификат и geosite.dat на ноду до установки и ограничиваю journald.")
     ok_cert, cert_err = install_shared_tls(api, node_id, material)
     if not ok_cert:
         return _fail(cert_err, created, node_id)
+    ok_geo_put, geo_put_err = install_geo_files(server, geo_files)
+    if not ok_geo_put:
+        return _fail(geo_put_err, created, node_id)
+    if geo_files.get("geoip"):
+        acl = dict(acl_settings_of(reference))
+        acl["geosite"] = geo_files["geosite_path"]
+        acl["geoip"] = geo_files["geoip_path"]
+        ok_geo_acl, geo_acl_err = api.update_node(node_id, {"acl": acl})
+        if not ok_geo_acl:
+            return _fail(f"Не удалось указать путь geoip.dat: {geo_acl_err!r}", created, node_id)
+    _emit("INFO", "На ноду записаны geosite.dat и geoip.dat с эталона.")
 
     body = dict(setup_body or {})
     body["installHysteria"] = True if setup_body is None else body.get("installHysteria", True)

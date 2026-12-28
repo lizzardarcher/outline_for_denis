@@ -400,6 +400,105 @@ def fetch_reference_tls(api: CelerityAPI, reference: dict) -> Tuple[bool, dict, 
     return parse_reference_tls(logs)
 
 
+
+def _reference_server(reference: dict) -> Tuple[Optional[Server], str]:
+    ip = str(reference.get("ip") or "").strip()
+    if not ip:
+        return None, "У эталонной ноды нет IP."
+    server = Server.objects.filter(ip_address=ip).select_related("country").first()
+    if server is None:
+        return None, (
+            f"Эталонная нода {ip} есть в панели, но в админке нет сервера с этим IP. "
+            "Без SSH-пароля файлы эталона не скопировать."
+        )
+    return server, ""
+
+
+def _sftp_read(server: Server, remote_path: str) -> bytes:
+    client = _ssh_reference(server)
+    try:
+        sftp = client.open_sftp()
+        try:
+            with sftp.open(remote_path, "rb") as handle:
+                return handle.read()
+        finally:
+            sftp.close()
+    finally:
+        client.close()
+
+
+def _sftp_write(server: Server, remote_path: str, payload: bytes) -> None:
+    client = _ssh_reference(server)
+    try:
+        sftp = client.open_sftp()
+        try:
+            directory = remote_path.rsplit("/", 1)[0]
+            try:
+                sftp.stat(directory)
+            except OSError:
+                sftp.mkdir(directory)
+            with sftp.open(remote_path, "wb") as handle:
+                handle.write(payload)
+        finally:
+            sftp.close()
+    finally:
+        client.close()
+
+
+def _remote_geoip_path(server: Server) -> str:
+    client = _ssh_reference(server)
+    try:
+        command = (
+            "for p in /etc/hysteria/geoip.dat /root/geoip.dat /geoip.dat; do "
+            "if [ -s \"$p\" ]; then echo \"$p\"; exit 0; fi; done; exit 1"
+        )
+        _stdin, stdout, _stderr = client.exec_command(command, timeout=30)
+        path = stdout.read().decode("utf-8", errors="replace").strip().splitlines()
+        code = stdout.channel.recv_exit_status()
+    finally:
+        client.close()
+    if code != 0 or not path:
+        return ""
+    return path[0].strip()
+
+
+def fetch_reference_geo_files(reference: dict) -> Tuple[bool, dict, str]:
+    """Копирует geosite.dat и geoip.dat с эталона. Без geosite.dat Hysteria не принимает ACL."""
+    server, error = _reference_server(reference)
+    if server is None:
+        return False, {}, error
+    geosite_path = str(acl_settings_of(reference).get("geosite") or "/etc/hysteria/geosite.dat").strip()
+    try:
+        geosite = _sftp_read(server, geosite_path)
+    except Exception as exc:
+        return False, {}, f"Не удалось прочитать {geosite_path} на эталонной ноде: {exc}"
+    if len(geosite) < 1000:
+        return False, {}, f"На эталонной ноде файл {geosite_path} пустой или слишком короткий."
+    geoip = b""
+    geoip_path = str(acl_settings_of(reference).get("geoip") or "").strip() or _remote_geoip_path(server)
+    if geoip_path:
+        try:
+            geoip = _sftp_read(server, geoip_path)
+        except Exception as exc:
+            return False, {}, f"Не удалось прочитать geoip.dat на эталонной ноде: {exc}"
+    return True, {
+        "geosite_path": "/etc/hysteria/geosite.dat",
+        "geosite": geosite,
+        "geoip_path": "/etc/hysteria/geoip.dat",
+        "geoip": geoip,
+    }, ""
+
+
+def install_geo_files(server: Server, files: dict) -> Tuple[bool, str]:
+    try:
+        _sftp_write(server, files["geosite_path"], files["geosite"])
+        if files.get("geoip"):
+            _sftp_write(server, files["geoip_path"], files["geoip"])
+    except Exception as exc:
+        return False, f"Не удалось записать geosite.dat на новую ноду: {exc}"
+    return True, ""
+
+
 def install_shared_tls(api: CelerityAPI, node_id: str, material: dict) -> Tuple[bool, str]:
     script = build_install_shared_tls_script(material)
     ok, logs = run_panel_node_script(api, node_id, script, timeout=180)

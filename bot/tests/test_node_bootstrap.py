@@ -121,6 +121,15 @@ def _patch_hysteria_install(test):
             "bot.main.celerity_node_bootstrap.fetch_reference_tls",
             return_value=(True, material, ""),
         ),
+
+        patch(
+            "bot.main.celerity_node_bootstrap.fetch_reference_geo_files",
+            return_value=(True, {"geosite_path": "/etc/hysteria/geosite.dat", "geosite": b"geo", "geoip_path": "/etc/hysteria/geoip.dat", "geoip": b"geo"}, ""),
+        ),
+        patch(
+            "bot.main.celerity_node_bootstrap.install_geo_files",
+            return_value=(True, ""),
+        ),
         patch(
             "bot.main.celerity_node_bootstrap.check_port_443",
             return_value=(True, ""),
