@@ -145,17 +145,12 @@ class VpnSubscriptionStatsCalcTests(TestCase):
         self.assertIn("366", error)
 
 
+
 @override_settings(SECURE_SSL_REDIRECT=False)
 class VpnSubscriptionStatsAdminTests(TestCase):
     def setUp(self):
-        self.stats_user = User.objects.create_user(
-            "megafoll",
-            password="secret123!",
-            is_staff=True,
-            is_superuser=True,
-        )
-        self.other_admin = User.objects.create_user(
-            "other-admin",
+        self.admin_user = User.objects.create_user(
+            "admin-stats",
             password="secret123!",
             is_staff=True,
             is_superuser=True,
@@ -163,8 +158,8 @@ class VpnSubscriptionStatsAdminTests(TestCase):
         self.stats_url = reverse("admin:bot_vpnsubscription_stats")
         self.list_url = reverse("admin:bot_vpnsubscription_changelist")
 
-    def test_megafoll_sees_button_and_dashboard(self):
-        self.client.login(username="megafoll", password="secret123!")
+    def test_admin_sees_button_and_dashboard(self):
+        self.client.login(username="admin-stats", password="secret123!")
         list_response = self.client.get(self.list_url)
         self.assertEqual(list_response.status_code, 200)
         self.assertContains(list_response, "Подробнее")
@@ -177,18 +172,19 @@ class VpnSubscriptionStatsAdminTests(TestCase):
         self.assertContains(stats_response, 'type="date"')
         self.assertContains(stats_response, "vpn-stats-chart")
 
-    def test_other_admin_cannot_see_button_or_open_dashboard(self):
-        self.client.login(username="other-admin", password="secret123!")
-        list_response = self.client.get(self.list_url)
-        self.assertEqual(list_response.status_code, 200)
-        self.assertNotContains(list_response, "Подробнее")
-        self.assertNotContains(list_response, self.stats_url)
-
+    def test_support_account_cannot_open_dashboard(self):
+        User.objects.create_user(
+            "Domvpnsupport",
+            password="secret123!",
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.client.login(username="Domvpnsupport", password="secret123!")
         stats_response = self.client.get(self.stats_url)
         self.assertEqual(stats_response.status_code, 403)
 
     def test_dashboard_respects_calendar_period(self):
-        self.client.login(username="megafoll", password="secret123!")
+        self.client.login(username="admin-stats", password="secret123!")
         today = timezone.localdate()
         date_from = today - timedelta(days=2)
         response = self.client.get(

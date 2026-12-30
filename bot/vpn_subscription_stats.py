@@ -17,11 +17,7 @@ CANCEL_WEB_MARKER = "[WEB] [Отмена подписки]"
 CANCEL_BOT_MARKER = "account:cancelled_sbs"
 EXPIRE_MARKER = "[BOT] [Закончилась подписка у пользователя]"
 MAX_PERIOD_DAYS = 366
-STATS_USERNAME = "megafoll"
 
-
-def can_view_vpn_subscription_stats(user) -> bool:
-    return bool(user and getattr(user, "username", None) == STATS_USERNAME)
 
 
 def _as_local(ts):
@@ -103,11 +99,7 @@ def _history_warnings(date_from, earliest):
         warnings.append(
             "Логов генерации VPN-подписки пока нет: история общего числа и новых пользователей может быть пустой."
         )
-    elif date_from < earliest["gen"]:
-        warnings.append(
-            "Выбранный период начинается раньше первых логов генерации VPN-подписки "
-            f"({earliest['gen'].strftime('%d.%m.%Y')}). История общего числа и новых за ранние дни может быть неполной."
-        )
+
     if earliest["cancel"] is None:
         warnings.append(
             "Логов самостоятельной отмены автоплатежа пока нет: ряд отписавшихся может быть пустым."

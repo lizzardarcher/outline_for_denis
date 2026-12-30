@@ -71,7 +71,8 @@
                     <div>
                         <div class="text-muted small">Период</div>
                         {% if date_from and date_to %}
-                            <strong>{{ date_from|date:"d.m.Y" }} — {{ date_to|date:"d.m.Y" }}</strong>
+
+                            <strong>{{ date_from|date:"d.m.Y" }} по {{ date_to|date:"d.m.Y" }}</strong>
                         {% else %}
                             <strong>Выберите даты</strong>
                         {% endif %}
@@ -131,12 +132,8 @@
 
             <div class="vpn-panel mb-3">
                 <h3>По дням</h3>
-                <p class="hint">
-                    Синие столбцы — сколько пользователей имели сгенерированную VPN-подписку.
-                    Зелёные — новые за день. Жёлтые — сами отменили автоплатёж.
-                    Слева шкала общего числа, справа шкала новых и отписок.
-                </p>
                 <canvas id="vpn-stats-chart" height="110"></canvas>
+
             </div>
 
             {{ report.chart_labels|json_script:"vpn-labels" }}

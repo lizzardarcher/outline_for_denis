@@ -43,10 +43,8 @@ from bot.models import *
 from bot.referral_analytics import build_report, excel_response, parse_period, search_referrers
 from bot.vpn_subscription_stats import (
     build_daily_stats,
-    can_view_vpn_subscription_stats,
     parse_stats_period,
 )
-
 
 from openpyxl import Workbook
 
@@ -841,13 +839,8 @@ class VpnSubscriptionAdmin(BaseAdmin):
         ]
         return extra + urls
 
-    def changelist_view(self, request, extra_context=None):
-        extra_context = extra_context or {}
-        extra_context["show_vpn_stats_link"] = can_view_vpn_subscription_stats(request.user)
-        return super().changelist_view(request, extra_context=extra_context)
-
     def vpn_subscription_stats_view(self, request):
-        if not can_view_vpn_subscription_stats(request.user):
+        if not self.has_view_permission(request):
             raise PermissionDenied
         date_from, date_to, period_error = parse_stats_period(request.GET)
         report = None

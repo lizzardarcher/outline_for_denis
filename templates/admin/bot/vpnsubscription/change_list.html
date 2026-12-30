@@ -2,10 +2,8 @@
 
 
 {% block object-tools-items %}
-    {% if show_vpn_stats_link %}
-        <a href="{% url 'admin:bot_vpnsubscription_stats' %}" class="btn btn-outline-info btn-sm">
-            Подробнее
-        </a>
-    {% endif %}
+    <a href="{% url 'admin:bot_vpnsubscription_stats' %}" class="btn btn-outline-info btn-sm">
+        Подробнее
+    </a>
     {{ block.super }}
 {% endblock %}
