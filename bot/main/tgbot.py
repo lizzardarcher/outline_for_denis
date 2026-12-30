@@ -241,9 +241,10 @@ async def send_pending_messages():
                     if counter % 1000 == 0:
                         message.counter = counter
                         message.save()
-                    await asyncio.sleep(0.01)
+                    await asyncio.sleep(0.05)
                 except Exception as e:
                     ...
+
 
             message.status = 'sent'
             message.counter = counter

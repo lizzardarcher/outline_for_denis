@@ -41,6 +41,12 @@ from apps.admindashboardx.panel_health import (
 )
 from bot.models import *
 from bot.referral_analytics import build_report, excel_response, parse_period, search_referrers
+from bot.vpn_subscription_stats import (
+    build_daily_stats,
+    can_view_vpn_subscription_stats,
+    parse_stats_period,
+)
+
 
 from openpyxl import Workbook
 
@@ -810,9 +816,53 @@ class VpnSubscriptionAdmin(BaseAdmin):
     search_fields = ("subscription_url", "user__user_id", "user__username")
     list_filter = ("panel", "protocol_group")
     ordering = ["-updated_at"]
+    change_list_template = "admin/bot/vpnsubscription/change_list.html"
 
     def has_add_permission(self, request):
         return False
+
+    def get_urls(self):
+        urls = super().get_urls()
+        info = self.opts.app_label, self.opts.model_name
+
+        def wrap(view):
+            def wrapper(*args, **kwargs):
+                return self.admin_site.admin_view(view)(*args, **kwargs)
+
+            wrapper.model_admin = self
+            return update_wrapper(wrapper, view)
+
+        extra = [
+            path(
+                "stats/",
+                wrap(self.vpn_subscription_stats_view),
+                name="%s_%s_stats" % info,
+            ),
+        ]
+        return extra + urls
+
+    def changelist_view(self, request, extra_context=None):
+        extra_context = extra_context or {}
+        extra_context["show_vpn_stats_link"] = can_view_vpn_subscription_stats(request.user)
+        return super().changelist_view(request, extra_context=extra_context)
+
+    def vpn_subscription_stats_view(self, request):
+        if not can_view_vpn_subscription_stats(request.user):
+            raise PermissionDenied
+        date_from, date_to, period_error = parse_stats_period(request.GET)
+        report = None
+        if not period_error:
+            report = build_daily_stats(date_from, date_to)
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Статистика VPN-подписок",
+            "opts": self.model._meta,
+            "date_from": date_from,
+            "date_to": date_to,
+            "period_error": period_error,
+            "report": report,
+        }
+        return render(request, "admin/bot/vpnsubscription/stats.html", context)
 
 
 @admin.action(description='is_activated_vless = True')

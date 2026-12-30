@@ -1,0 +1,210 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+
+{% block extrastyle %}
+    {{ block.super }}
+    <style>
+        .vpn-box {
+            background: #2b2f36;
+            color: #e8eaed;
+            border-radius: 12px;
+            padding: 18px 20px;
+            height: 100%;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+        }
+        .vpn-box .vpn-value {
+            font-size: 2rem;
+            font-weight: 650;
+            line-height: 1.1;
+            margin: 0 0 6px;
+        }
+        .vpn-box .vpn-label {
+            margin: 0;
+            color: #aeb4be;
+            font-size: 0.92rem;
+        }
+        .vpn-box.tone-blue .vpn-value { color: #7ec8f3; }
+        .vpn-box.tone-green .vpn-value { color: #6dce8b; }
+        .vpn-box.tone-amber .vpn-value { color: #f0c36a; }
+        .vpn-panel {
+            background: #2b2f36;
+            border-radius: 12px;
+            padding: 18px 20px 12px;
+            color: #e8eaed;
+        }
+        .vpn-panel h3 {
+            font-size: 1.05rem;
+            margin: 0 0 4px;
+        }
+        .vpn-panel .hint {
+            color: #aeb4be;
+            font-size: 0.85rem;
+            margin-bottom: 12px;
+        }
+        .vpn-warning {
+            background: rgba(240, 195, 106, 0.12);
+            color: #f0c36a;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+        }
+    </style>
+{% endblock %}
+
+{% block content_title %}Статистика VPN-подписок{% endblock %}
+
+{% block breadcrumbs %}
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{% url 'admin:index' %}">{% trans 'Home' %}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'admin:bot_vpnsubscription_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a></li>
+        <li class="breadcrumb-item active">Подробнее</li>
+    </ol>
+{% endblock %}
+
+{% block content %}
+    <div class="col-12">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+                    <div>
+                        <div class="text-muted small">Период</div>
+                        {% if date_from and date_to %}
+                            <strong>{{ date_from|date:"d.m.Y" }} — {{ date_to|date:"d.m.Y" }}</strong>
+                        {% else %}
+                            <strong>Выберите даты</strong>
+                        {% endif %}
+                    </div>
+                    <div class="btn-group btn-group-sm">
+                        <a class="btn btn-outline-secondary" href="?preset=7">7 дней</a>
+                        <a class="btn btn-outline-secondary" href="?preset=30">30 дней</a>
+                        <a class="btn btn-outline-secondary" href="?preset=month">Этот месяц</a>
+                    </div>
+                </div>
+                <form method="get" class="form-row align-items-end">
+                    <div class="form-group col-md-4">
+                        <label for="date-from">С</label>
+                        <input id="date-from" class="form-control" type="date" name="date_from"
+                               value="{% if date_from %}{{ date_from|date:'Y-m-d' }}{% endif %}">
+                    </div>
+                    <div class="form-group col-md-4">
+                        <label for="date-to">По</label>
+                        <input id="date-to" class="form-control" type="date" name="date_to"
+                               value="{% if date_to %}{{ date_to|date:'Y-m-d' }}{% endif %}">
+                    </div>
+                    <div class="form-group col-md-4">
+                        <button class="btn btn-primary" type="submit">Показать</button>
+                    </div>
+                </form>
+                {% if period_error %}
+                    <p class="text-danger mb-0 mt-2">{{ period_error }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if report %}
+            {% for warning in report.warnings %}
+                <div class="vpn-warning">{{ warning }}</div>
+            {% endfor %}
+
+            <div class="row mb-3">
+                <div class="col-md-4 mb-3 mb-md-0">
+                    <div class="vpn-box tone-blue">
+                        <p class="vpn-value">{{ report.total_end }}</p>
+                        <p class="vpn-label">Пользователей со сгенерированной подпиской на конец периода</p>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3 mb-md-0">
+                    <div class="vpn-box tone-green">
+                        <p class="vpn-value">{{ report.new_period }}</p>
+                        <p class="vpn-label">Новых за выбранный период</p>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="vpn-box tone-amber">
+                        <p class="vpn-value">{{ report.unsubscribed_period }}</p>
+                        <p class="vpn-label">Сами отключили автоплатёж за период</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="vpn-panel mb-3">
+                <h3>По дням</h3>
+                <p class="hint">
+                    Синие столбцы — сколько пользователей имели сгенерированную VPN-подписку.
+                    Зелёные — новые за день. Жёлтые — сами отменили автоплатёж.
+                    Слева шкала общего числа, справа шкала новых и отписок.
+                </p>
+                <canvas id="vpn-stats-chart" height="110"></canvas>
+            </div>
+
+            {{ report.chart_labels|json_script:"vpn-labels" }}
+            {{ report.chart_total|json_script:"vpn-total" }}
+            {{ report.chart_new|json_script:"vpn-new" }}
+            {{ report.chart_unsubscribed|json_script:"vpn-unsub" }}
+            <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+            <script>
+                const labels = JSON.parse(document.getElementById("vpn-labels").textContent);
+                const totals = JSON.parse(document.getElementById("vpn-total").textContent);
+                const news = JSON.parse(document.getElementById("vpn-new").textContent);
+                const unsubs = JSON.parse(document.getElementById("vpn-unsub").textContent);
+                new Chart(document.getElementById("vpn-stats-chart"), {
+                    type: "bar",
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: "Всего со сгенерированной подпиской",
+                                data: totals,
+                                backgroundColor: "rgba(126, 200, 243, 0.85)",
+                                borderRadius: 4,
+                                yAxisID: "y",
+                            },
+                            {
+                                label: "Новые за день",
+                                data: news,
+                                backgroundColor: "rgba(109, 206, 139, 0.9)",
+                                borderRadius: 4,
+                                yAxisID: "y1",
+                            },
+                            {
+                                label: "Отписались за день",
+                                data: unsubs,
+                                backgroundColor: "rgba(240, 195, 106, 0.9)",
+                                borderRadius: 4,
+                                yAxisID: "y1",
+                            },
+                        ],
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: { labels: { color: "#e8eaed" } },
+                        },
+                        scales: {
+                            x: {
+                                ticks: { color: "#aeb4be", maxRotation: 0, autoSkip: true },
+                                grid: { color: "rgba(255,255,255,0.05)" },
+                            },
+                            y: {
+                                beginAtZero: true,
+                                position: "left",
+                                ticks: { color: "#aeb4be", precision: 0 },
+                                grid: { color: "rgba(255,255,255,0.05)" },
+                                title: { display: true, text: "Всего", color: "#aeb4be" },
+                            },
+                            y1: {
+                                beginAtZero: true,
+                                position: "right",
+                                ticks: { color: "#aeb4be", precision: 0 },
+                                grid: { drawOnChartArea: false },
+                                title: { display: true, text: "За день", color: "#aeb4be" },
+                            },
+                        },
+                    },
+                });
+            </script>
+        {% endif %}
+    </div>
+{% endblock %}
