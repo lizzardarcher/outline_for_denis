@@ -27,6 +27,14 @@
         .vpn-box.tone-blue .vpn-value { color: #7ec8f3; }
         .vpn-box.tone-green .vpn-value { color: #6dce8b; }
         .vpn-box.tone-amber .vpn-value { color: #f0c36a; }
+        .vpn-box.tone-violet .vpn-value { color: #c4b5fd; }
+        .vpn-table {
+            color: #e8eaed;
+        }
+        .vpn-table th, .vpn-table td {
+            vertical-align: middle;
+            white-space: nowrap;
+        }
         .vpn-panel {
             background: #2b2f36;
             border-radius: 12px;
@@ -110,19 +118,25 @@
             {% endfor %}
 
             <div class="row mb-3">
-                <div class="col-md-4 mb-3 mb-md-0">
+                <div class="col-md-6 col-xl-3 mb-3">
                     <div class="vpn-box tone-blue">
                         <p class="vpn-value">{{ report.total_end }}</p>
                         <p class="vpn-label">Пользователей со сгенерированной подпиской на конец периода</p>
                     </div>
                 </div>
-                <div class="col-md-4 mb-3 mb-md-0">
-                    <div class="vpn-box tone-green">
-                        <p class="vpn-value">{{ report.new_period }}</p>
-                        <p class="vpn-label">Новых за выбранный период</p>
+                <div class="col-md-6 col-xl-3 mb-3">
+                    <div class="vpn-box tone-violet">
+                        <p class="vpn-value">{{ report.first_paid_period }}</p>
+                        <p class="vpn-label">Впервые купили подписку за период</p>
                     </div>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-6 col-xl-3 mb-3">
+                    <div class="vpn-box tone-green">
+                        <p class="vpn-value">{{ report.new_period }}</p>
+                        <p class="vpn-label">Впервые сгенерировали VPN-подписку за период</p>
+                    </div>
+                </div>
+                <div class="col-md-6 col-xl-3 mb-3">
                     <div class="vpn-box tone-amber">
                         <p class="vpn-value">{{ report.unsubscribed_period }}</p>
                         <p class="vpn-label">Сами отключили автоплатёж за период</p>
@@ -133,17 +147,46 @@
             <div class="vpn-panel mb-3">
                 <h3>По дням</h3>
                 <canvas id="vpn-stats-chart" height="110"></canvas>
+            </div>
 
+            <div class="vpn-panel mb-3">
+                <h3>Таблица по дням</h3>
+                <div class="table-responsive">
+                    <table class="table table-sm vpn-table mb-2">
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Всего со сгенерированной подпиской</th>
+                                <th>Впервые купили подписку</th>
+                                <th>Впервые сгенерировали VPN-подписку</th>
+                                <th>Отписались</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in report.series %}
+                                <tr>
+                                    <td>{{ row.date_label }}</td>
+                                    <td>{{ row.total }}</td>
+                                    <td>{{ row.first_paid }}</td>
+                                    <td>{{ row.new }}</td>
+                                    <td>{{ row.unsubscribed }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             {{ report.chart_labels|json_script:"vpn-labels" }}
             {{ report.chart_total|json_script:"vpn-total" }}
+            {{ report.chart_first_paid|json_script:"vpn-first-paid" }}
             {{ report.chart_new|json_script:"vpn-new" }}
             {{ report.chart_unsubscribed|json_script:"vpn-unsub" }}
             <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
             <script>
                 const labels = JSON.parse(document.getElementById("vpn-labels").textContent);
                 const totals = JSON.parse(document.getElementById("vpn-total").textContent);
+                const firstPaid = JSON.parse(document.getElementById("vpn-first-paid").textContent);
                 const news = JSON.parse(document.getElementById("vpn-new").textContent);
                 const unsubs = JSON.parse(document.getElementById("vpn-unsub").textContent);
                 new Chart(document.getElementById("vpn-stats-chart"), {
@@ -159,7 +202,14 @@
                                 yAxisID: "y",
                             },
                             {
-                                label: "Новые за день",
+                                label: "Впервые купили подписку",
+                                data: firstPaid,
+                                backgroundColor: "rgba(196, 181, 253, 0.9)",
+                                borderRadius: 4,
+                                yAxisID: "y1",
+                            },
+                            {
+                                label: "Впервые сгенерировали VPN-подписку",
                                 data: news,
                                 backgroundColor: "rgba(109, 206, 139, 0.9)",
                                 borderRadius: 4,

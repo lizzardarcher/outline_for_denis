@@ -6,8 +6,12 @@ from django.db.models import Min, Q
 from django.utils import timezone
 
 
-from bot.models import Logging, VpnSubscription
+from bot.models import Logging, Transaction, VpnSubscription
 from bot.referral_analytics import parse_period
+
+
+SUCCESS_Q = Q(paid=True) | Q(status="succeeded")
+WITHDRAWAL_SIDE = "Вывод средств"
 
 GEN_MARKERS = (
     "[BOT] [Новая VPN-подписка создана]",
@@ -73,6 +77,25 @@ def _log_filter():
 
 def _live_generated_users():
     return VpnSubscription.objects.values("user_id").distinct().count()
+
+
+def _first_purchase_users_by_day(date_from, date_to):
+    """Пользователи, у которых первая успешная оплата подписки пришлась на день периода."""
+    first_purchases = (
+        Transaction.objects.filter(SUCCESS_Q, user_id__isnull=False)
+        .exclude(side=WITHDRAWAL_SIDE)
+        .values("user_id")
+        .annotate(first_paid=Min("timestamp"))
+    )
+    by_day = defaultdict(set)
+    for row in first_purchases.iterator():
+        local_dt = _as_local(row["first_paid"])
+        if local_dt is None:
+            continue
+        day = local_dt.date()
+        if date_from <= day <= date_to:
+            by_day[day].add(row["user_id"])
+    return by_day
 
 
 def _earliest_dates():
@@ -153,6 +176,7 @@ def build_daily_stats(date_from, date_to, today=None):
         state[user_id] = generated
 
     live_total = _live_generated_users()
+    first_purchase_by_day = _first_purchase_users_by_day(date_from, date_to)
     series = []
     for day in _daterange(date_from, date_to):
         new_users = set()
@@ -174,6 +198,7 @@ def build_daily_stats(date_from, date_to, today=None):
                 "date_short": day.strftime("%d.%m"),
                 "date_label": day.strftime("%d.%m.%Y"),
                 "total": total,
+                "first_paid": len(first_purchase_by_day.get(day, ())),
                 "new": len(new_users),
                 "unsubscribed": len(cancel_users_by_day.get(day, ())),
             }
@@ -185,9 +210,11 @@ def build_daily_stats(date_from, date_to, today=None):
         "series": series,
         "chart_labels": [row["date_short"] for row in series],
         "chart_total": [row["total"] for row in series],
+        "chart_first_paid": [row["first_paid"] for row in series],
         "chart_new": [row["new"] for row in series],
         "chart_unsubscribed": [row["unsubscribed"] for row in series],
         "total_end": last["total"],
+        "first_paid_period": sum(row["first_paid"] for row in series),
         "new_period": sum(row["new"] for row in series),
         "unsubscribed_period": sum(row["unsubscribed"] for row in series),
         "live_total": live_total,

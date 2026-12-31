@@ -6,12 +6,11 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from bot.models import Logging, TelegramUser, VpnSubscription
+from bot.models import Logging, TelegramUser, Transaction, VpnSubscription
 from bot.vpn_subscription_stats import build_daily_stats, parse_stats_period
 
 
 User = get_user_model()
-
 
 def _aware(day, hour=12):
     tz = timezone.get_current_timezone()
@@ -37,6 +36,21 @@ def _log(user, message, day, hour=12, category="vpn"):
     Logging.objects.filter(pk=log.pk).update(datetime=_aware(day, hour))
     log.refresh_from_db()
     return log
+
+
+def _payment(user, day, *, paid=True, status="succeeded", side="Приход средств", description="Приобретение подписки"):
+    tx = Transaction.objects.create(
+        user=user,
+        amount=200,
+        currency="RUB",
+        side=side,
+        description=description,
+        paid=paid,
+        status=status,
+    )
+    Transaction.objects.filter(pk=tx.pk).update(timestamp=_aware(day))
+    tx.refresh_from_db()
+    return tx
 
 
 def _subscription(user, protocol_group=VpnSubscription.PROTOCOL_SS_VLESS):
@@ -135,6 +149,25 @@ class VpnSubscriptionStatsCalcTests(TestCase):
         self.assertEqual(report["live_total"], 2)
         self.assertEqual(report["total_end"], 2)
 
+    def test_first_purchase_counts_only_first_successful_payment(self):
+        _payment(self.user_a, self.day1)
+        _payment(self.user_a, self.day2, description="Рекуррентный платеж")
+        _payment(self.user_b, self.day2)
+        _payment(self.user_b, self.day3, paid=False, status="pending")
+        _payment(
+            self.user_a,
+            self.day1,
+            side="Вывод средств",
+            description="Вывод",
+        )
+
+        by_date, report = self._series_by_date(self.day1, self.day3)
+
+        self.assertEqual(by_date[self.day1]["first_paid"], 1)
+        self.assertEqual(by_date[self.day2]["first_paid"], 1)
+        self.assertEqual(by_date[self.day3]["first_paid"], 0)
+        self.assertEqual(report["first_paid_period"], 2)
+
     def test_parse_stats_period_rejects_too_long_range(self):
         date_from, date_to, error = parse_stats_period(
             {"date_from": "2025-01-01", "date_to": "2026-12-30"},
@@ -171,6 +204,7 @@ class VpnSubscriptionStatsAdminTests(TestCase):
         self.assertContains(stats_response, "Показать")
         self.assertContains(stats_response, 'type="date"')
         self.assertContains(stats_response, "vpn-stats-chart")
+        self.assertContains(stats_response, "Впервые купили подписку")
 
     def test_support_account_cannot_open_dashboard(self):
         User.objects.create_user(
